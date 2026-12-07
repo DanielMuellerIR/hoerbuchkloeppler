@@ -25,6 +25,7 @@ private func openRegularFile(_ url: URL, label: String) throws -> (FileHandle, F
 public struct AudiobookProject: Codable, Sendable {
     public static let currentVersion = 1
     private static let maximumByteCount = 48 * 1024 * 1024
+    private static let tooLarge = ProjectError.invalid("Projektdatei überschreitet 48 MiB.")
     public var formatVersion = currentVersion
     public var sources: [ProjectSource]
     public var sections: [ProjectSection]
@@ -81,7 +82,9 @@ public struct AudiobookProject: Codable, Sendable {
     public func write(to url: URL) throws {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        try encoder.encode(self).write(to: url, options: .atomic)
+        let data = try encoder.encode(self)
+        guard data.count <= Self.maximumByteCount else { throw Self.tooLarge }
+        try data.write(to: url, options: .atomic)
     }
 
     public static func read(from url: URL) throws -> Self {
@@ -127,7 +130,6 @@ public struct AudiobookProject: Codable, Sendable {
     private static func readBoundedData(from url: URL) throws -> Data {
         let (handle, identity) = try openRegularFile(url, label: "Projektdatei")
         defer { try? handle.close() }
-        let tooLarge = ProjectError.invalid("Projektdatei überschreitet 48 MiB.")
         guard identity.size <= maximumByteCount else { throw tooLarge }
 
         var data = Data()

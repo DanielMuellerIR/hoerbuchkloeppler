@@ -569,6 +569,25 @@ struct ProjectTests {
         }
     }
 
+    @Test("Zu große Projektdaten lassen den letzten lesbaren Stand bestehen")
+    func oversizedProjectWriteKeepsPreviousFile() throws {
+        let root = try directory(); defer { try? FileManager.default.removeItem(at: root) }
+        let url = root.appendingPathComponent("Buch.hkproject")
+        var metadata = BookMetadata()
+        metadata.title = "Lesbarer Stand"
+        var project = AudiobookProject(sources: [], sections: [], metadata: metadata,
+                                       settings: AudioSettings(), coverData: nil, coverSuppressed: false)
+        try project.write(to: url)
+        let previous = try Data(contentsOf: url)
+
+        project.metadata.title = String(repeating: "x", count: 48 * 1024 * 1024)
+        #expect { try project.write(to: url) } throws: { error in
+            error.localizedDescription == "Projektdatei überschreitet 48 MiB."
+        }
+        #expect(try Data(contentsOf: url) == previous)
+        #expect(try AudiobookProject.read(from: url).metadata.title == metadata.title)
+    }
+
     @Test("Projekt lädt nur in Vorschau und Kapitelmetadaten darstellbare Zeitwerte")
     func projectSectionTimesMustFitIntegerTimebases() throws {
         let root = try directory(); defer { try? FileManager.default.removeItem(at: root) }

@@ -8,6 +8,8 @@ struct ConversionPreviewTests {
         #expect(abs(tracker.update(index: 0, progress: 1) - 0.1) < 0.0001)
         #expect(abs(tracker.update(index: 1, progress: 0.5) - 0.55) < 0.0001)
         #expect(abs(tracker.update(index: 1, progress: 0.1) - 0.55) < 0.0001)
+        #expect(abs(tracker.update(index: 1, progress: 0.5) - 0.55) < 0.0001)
+        #expect(abs(tracker.update(index: 1, progress: 2) - 1) < 0.0001)
     }
 
     @Test func previewUsesActualSplitAndLargestTemporaryGroup() {

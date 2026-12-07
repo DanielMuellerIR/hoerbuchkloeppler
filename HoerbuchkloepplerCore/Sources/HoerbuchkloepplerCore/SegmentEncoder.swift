@@ -2,23 +2,32 @@ import Foundation
 import os
 
 final class ParallelProgressTracker: Sendable {
-    private let progressByIndex = OSAllocatedUnfairLock(initialState: [Int: Double]())
+    private struct State {
+        var progressByIndex: [Double]
+        var completedDuration: Double = 0
+    }
+
+    private let state: OSAllocatedUnfairLock<State>
     private let durations: [Double]
     private let totalDuration: Double
 
     init(durations: [Double]) {
         self.durations = durations
         totalDuration = durations.reduce(0, +)
+        state = OSAllocatedUnfairLock(initialState: State(progressByIndex: Array(repeating: 0, count: durations.count)))
     }
 
     /// Der Fortschritt eines langen Kapitels trägt mehr zum Buchfortschritt bei.
     func update(index: Int, progress: Double) -> Double {
         guard totalDuration > 0 else { return 0 }
-        return progressByIndex.withLock { progresses in
-            progresses[index] = max(progresses[index] ?? 0, min(1, max(0, progress)))
-            return progresses.reduce(0.0) { sum, item in
-                sum + item.value * durations[item.key] / totalDuration
+        return state.withLock { state in
+            let previous = state.progressByIndex[index]
+            let current = min(1, max(0, progress))
+            if current > previous {
+                state.progressByIndex[index] = current
+                state.completedDuration += (current - previous) * durations[index]
             }
+            return min(1, state.completedDuration / totalDuration)
         }
     }
 }
