@@ -109,9 +109,9 @@ fi
 
 start="Sun Aug 30 09:47:56 2026"
 target="/Applications/Hörbuchklöppler.app/Contents/MacOS/Hörbuchklöppler"
-snapshot="$start     $target --wiederherstellen"
+snapshot="$start     $target"
 hoerbuchkloeppler_snapshot_targets_executable "$snapshot" "$target"
-if hoerbuchkloeppler_snapshot_targets_executable "$snapshot" "${target}X"; then
+if hoerbuchkloeppler_snapshot_targets_executable "$snapshot Helper" "$target"; then
   echo "Fehler: Ein abweichendes Prozesskommando wurde akzeptiert." >&2
   exit 1
 fi
@@ -122,6 +122,7 @@ fi
 ps_calls="$work_dir/ps-calls"
 : > "$ps_calls"
 ps() {
+  assert_equal "${LC_ALL:-}:${LC_TIME:-}:${LC_CTYPE:-}" ":C:en_US.UTF-8" "ps braucht eine feste Zeit-Locale und UTF-8"
   printf 'x\n' >> "$ps_calls"
   if [ "$(wc -l < "$ps_calls" | tr -d ' ')" -eq 1 ]; then
     printf '%s\n' "$snapshot"
@@ -129,7 +130,7 @@ ps() {
     printf '%s     /tmp/fremder-prozess\n' "$start"
   fi
 }
-captured="$(hoerbuchkloeppler_process_snapshot 12345)"
+captured="$(LC_ALL=de_DE.UTF-8 LC_TIME=de_DE.UTF-8 hoerbuchkloeppler_process_snapshot 12345)"
 assert_equal "$captured" "$snapshot" "Prozess-Snapshot weicht von der ps-Ausgabe ab"
 assert_equal "$(wc -l < "$ps_calls" | tr -d ' ')" "1" "Snapshot darf ps genau einmal aufrufen"
 hoerbuchkloeppler_snapshot_targets_executable "$captured" "$target"
@@ -143,6 +144,16 @@ if hoerbuchkloeppler_process_matches_snapshot 12345 "$snapshot" "$target"; then
 fi
 assert_equal "$(wc -l < "$ps_calls" | tr -d ' ')" "2" "Zweiter Abgleich muss ps erneut aufrufen"
 unset -f ps
+
+# Die Identitätssuche muss die Ausgabe bis EOF lesen, auch wenn der erste
+# Treffer schon in Zeile 1 steht.
+security() {
+  printf '  1) "Developer ID Application: Erste Identität"\n'
+  printf '  2) "Developer ID Application: Weitere Identität"\n%.0s' {1..10000}
+}
+identity="$(hoerbuchkloeppler_find_sign_identity)"
+assert_equal "$identity" "Developer ID Application: Erste Identität" "Developer-ID-Suche muss die erste Identität auswählen"
+unset -f security
 
 PYTHONDONTWRITEBYTECODE=1 python3 tests/verify_sign_bundle.py
 PYTHONDONTWRITEBYTECODE=1 python3 tests/verify_install_lifecycle.py

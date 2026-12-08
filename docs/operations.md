@@ -99,6 +99,14 @@ erfasst Elternordner und Zielbundle über Gerät und Inode, bevor es den
 Swift-Helfer unter `tools/InstallBundle` kompiliert. Der Helfer prüft diese
 Identitäten nach dem Kompilieren, vor dem Beenden der Ziel-App und vor dem
 Austausch erneut.
+
+`build.sh`, `install.sh` und `release.sh` reservieren den Arbeitsbaum für
+ihren Lauf. Die Sperre gilt vom ersten Schreibzugriff auf Build-Artefakte bis
+zur letzten Verwendung des Bundles. Installationen aus anderen Arbeitsbäumen
+werden im Zielordner erst nach dem Bauen und Notarisieren koordiniert.
+Der Swift-Helfer hält die Sperren in seinem eigenen Prozess, leitet
+Abbruchsignale an die Shell weiter und wartet auch deren Rückzug ab.
+
 Der Helfer tauscht ein vorhandenes Bundle atomar aus und verwahrt es als
 Backup. Bei einer Erstinstallation veröffentlicht er das neue Bundle nur bei
 freiem Zielpfad. Nach dem Austausch prüft das Skript Signatur, Ticket,
@@ -111,9 +119,9 @@ in Quarantäne und löscht relativ zu offenen Verzeichnis-Deskriptoren.
 Ausgetauschte Einträge bleiben mit Warnung erhalten.
 Eine laufende Ziel-App
 erhält zuerst SIGTERM und nach fünf
-Sekunden ohne Beendigung SIGKILL. Registrierung, Startzeit und vollständiges
-Kommando jedes Kandidaten stammen dabei aus einem einzigen `ps`-Snapshot; vor
-jedem Signal muss derselbe Snapshot noch zum exakten Zielprogramm passen.
+Sekunden ohne Beendigung SIGKILL. Startzeit und Aufrufpfad jedes Kandidaten
+stammen aus derselben `ps`-Abfrage. Vor jedem Signal muss der Snapshot
+unverändert sein und der Aufrufpfad exakt zum Zielprogramm passen.
 `./install.sh --no-notarize` erzeugt und prüft ausschließlich den
 Developer-ID-signierten Test-Build im Projekt-Root und installiert ihn nie.
 

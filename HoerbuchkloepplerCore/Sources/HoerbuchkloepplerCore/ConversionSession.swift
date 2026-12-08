@@ -250,7 +250,7 @@ public final class ConversionSession: ObservableObject, Identifiable {
     private var importGeneration = UUID()
     private var artworkRequest = UUID()
     private var artworkTask: Task<Void, Never>?
-    private var coverRevision: UInt = 0
+    private(set) var coverRevision: UInt = 0
     private let coverSelectionDidChange = PassthroughSubject<Void, Never>()
     /// Austauschpunkt für deterministische Race-Tests; produktiv liest immer
     /// die begrenzte Extraktion aus `AudioFile`.
@@ -415,9 +415,10 @@ public final class ConversionSession: ObservableObject, Identifiable {
         analyzeArtwork: Bool = true
     ) async {
         let token = beginImport(expectedItemCount: 1, allowsSelectionUI: false,
-                                reusePreparation: true, resumeArtworkSearch: analyzeArtwork)
+                                reusePreparation: true, analyzeArtwork: analyzeArtwork)
         await runImportTask(token) {
-            let scanned = await self.scanFolder(url, importToken: token, analyzeArtwork: analyzeArtwork)
+            let scanned = await self.scanFolder(url, importToken: token,
+                                                analyzeArtwork: self.pendingImport?.analyzeArtwork == true)
             self.stageScannedFolder(scanned, importToken: token)
             await self.finishImport(token)
         }
@@ -703,12 +704,12 @@ public final class ConversionSession: ObservableObject, Identifiable {
             runState.machinePhase = phase
             segmentProgress = [:]
             if let title {
-                initSegmentProgress(index: 0, filename: title, runID: runID)
+                initSegmentProgress(index: 0, filename: title)
             }
 
         case let .segmentInitialization(index, filename, runID):
             guard isCurrentConversion(runID) else { return }
-            initSegmentProgress(index: index, filename: filename, runID: runID)
+            initSegmentProgress(index: index, filename: filename)
 
         case let .progress(value, segmentIndex, newSegmentProgress, runID):
             guard isCurrentConversion(runID) else { return }
@@ -716,8 +717,7 @@ public final class ConversionSession: ObservableObject, Identifiable {
             if let segmentIndex, let newSegmentProgress {
                 updateSegmentProgress(
                     index: segmentIndex,
-                    progress: newSegmentProgress,
-                    runID: runID
+                    progress: newSegmentProgress
                 )
             }
 
@@ -758,13 +758,11 @@ public final class ConversionSession: ObservableObject, Identifiable {
         addLog("   - Parallelmodus: \(settings.useParallelEncoding ? "Aktiviert" : "Deaktiviert")", type: .info)
     }
 
-    private func initSegmentProgress(index: Int, filename: String, runID: UUID? = nil) {
-        if let runID, !isCurrentConversion(runID) { return }
+    private func initSegmentProgress(index: Int, filename: String) {
         segmentProgress[index] = SegmentStatus(filename: filename, progress: 0.0)
     }
 
-    private func updateSegmentProgress(index: Int, progress: Double, runID: UUID? = nil) {
-        if let runID, !isCurrentConversion(runID) { return }
+    private func updateSegmentProgress(index: Int, progress: Double) {
         if var status = segmentProgress[index] {
             // Fortschrittsmeldungen mehrerer Worker treffen nicht zwingend in
             // derselben Reihenfolge auf dem Main Actor ein. Ein Segment darf
@@ -865,17 +863,18 @@ public final class ConversionSession: ObservableObject, Identifiable {
     /// Markiert einen neuen GUI-Import und entwertet Antworten des Vorgängers.
     func beginImport(
         expectedItemCount: Int = 1,
-        allowsSelectionUI: Bool = true
+        allowsSelectionUI: Bool = true,
+        analyzeArtwork: Bool = true
     ) -> ImportToken {
         beginImport(expectedItemCount: expectedItemCount, allowsSelectionUI: allowsSelectionUI,
-                    reusePreparation: false)
+                    reusePreparation: false, analyzeArtwork: analyzeArtwork)
     }
 
     private func beginImport(
         expectedItemCount: Int,
         allowsSelectionUI: Bool,
         reusePreparation: Bool,
-        resumeArtworkSearch: Bool = true
+        analyzeArtwork: Bool
     ) -> ImportToken {
         projectOperation = UUID()
         importService.retainCachedArtwork(for: audioFiles.map(\.url))
@@ -888,7 +887,8 @@ public final class ConversionSession: ObservableObject, Identifiable {
         importGeneration = UUID()
         let batch = PendingImportBatch(
             expectedItemCount: expectedItemCount,
-            shouldResumeArtworkSearch: resumeArtworkSearch && (pendingImport?.shouldResumeArtworkSearch == true || isPreparingArtwork)
+            analyzeArtwork: analyzeArtwork,
+            artworkSearchWasPending: pendingImport?.shouldResumeArtworkSearch == true || isPreparingArtwork
         )
         pendingImport = batch
         importCompletedItems = 0
@@ -916,12 +916,11 @@ public final class ConversionSession: ObservableObject, Identifiable {
         usingExistingPreparation: Bool = false
     ) async {
         let token = beginImport(expectedItemCount: urls.count, allowsSelectionUI: false,
-                                reusePreparation: usingExistingPreparation)
+                                reusePreparation: usingExistingPreparation, analyzeArtwork: analyzeArtwork)
         let ranks = Dictionary(urls.enumerated().map { ($0.element.standardizedFileURL, $0.offset) },
                                uniquingKeysWith: min)
         await runImportTask(token) {
-            await self.processImportURLs(urls, importToken: token, fileOrder: ranks,
-                                         analyzeArtwork: analyzeArtwork)
+            await self.processImportURLs(urls, importToken: token, fileOrder: ranks)
         }
     }
 
@@ -977,8 +976,7 @@ public final class ConversionSession: ObservableObject, Identifiable {
     private func processImportURLs(
         _ urls: [URL],
         importToken token: ImportToken,
-        fileOrder: [URL: Int]? = nil,
-        analyzeArtwork: Bool = true
+        fileOrder: [URL: Int]? = nil
     ) async {
         var files: [FoundFile] = []
         let inputs = await SourceDiscovery.classify(urls, allowFolders: fileOrder == nil)
@@ -986,7 +984,8 @@ public final class ConversionSession: ObservableObject, Identifiable {
             guard hasPendingImport(token), !Task.isCancelled else { return }
             switch input {
             case .folder(let url):
-                let scanned = await scanFolder(url, importToken: token)
+                let scanned = await scanFolder(url, importToken: token,
+                                               analyzeArtwork: pendingImport?.analyzeArtwork == true)
                 stageScannedFolder(scanned, importToken: token)
                 await finishImport(token)
             case .file(let found):
@@ -1004,7 +1003,7 @@ public final class ConversionSession: ObservableObject, Identifiable {
             // Die CLI liest das Cover direkt nach dem Import; ihr Ergebnis
             // darf von keiner nachträglichen Hintergrundsuche abhängen.
             pendingImport?.requiresArtworkSearch = false
-            if analyzeArtwork, let batch = pendingImport, batch.failures.isEmpty, !batch.wasCancelled {
+            if let batch = pendingImport, batch.analyzeArtwork, batch.failures.isEmpty, !batch.wasCancelled {
                 switch await firstEmbeddedArtwork(in: batch.audioFiles) {
                 case .found(let artwork):
                     if hasPendingImport(token) { pendingImport?.embeddedArtwork = artwork }
@@ -1018,16 +1017,15 @@ public final class ConversionSession: ObservableObject, Identifiable {
         await finishImport(token, completed: results.count, countingProgress: false, fileOrder: fileOrder)
     }
 
-    func finishImport(_ token: ImportToken, countingProgress: Bool = true, analyzeArtwork: Bool = true) async {
-        await finishImport(token, completed: 1, countingProgress: countingProgress, analyzeArtwork: analyzeArtwork)
+    func finishImport(_ token: ImportToken, countingProgress: Bool = true) async {
+        await finishImport(token, completed: 1, countingProgress: countingProgress)
     }
 
     private func finishImport(
         _ token: ImportToken,
         completed: Int,
         countingProgress: Bool,
-        fileOrder: [URL: Int]? = nil,
-        analyzeArtwork: Bool = true
+        fileOrder: [URL: Int]? = nil
     ) async {
         guard hasPendingImport(token), completed > 0,
               let remaining = pendingImport?.remainingItems, completed <= remaining else { return }
@@ -1047,10 +1045,12 @@ public final class ConversionSession: ObservableObject, Identifiable {
             return
         }
 
-        let artwork = await prepareImportArtwork(
-            embedded: batch.embeddedArtwork, imageURLs: batch.imageURLs,
-            coverRevision: token.coverRevision
-        )
+        let artwork = if batch.analyzeArtwork {
+            await prepareImportArtwork(embedded: batch.embeddedArtwork, imageURLs: batch.imageURLs,
+                                       coverRevision: token.coverRevision)
+        } else {
+            PreparedImportArtwork()
+        }
         guard hasPendingImport(token) else { return }
         guard !preparationCancellationRequested() else {
             abandonPendingImport()
@@ -1065,7 +1065,7 @@ public final class ConversionSession: ObservableObject, Identifiable {
             warnings: batch.warnings,
             importToken: token,
             sourceFolderForCLI: batch.sourceFolder,
-            skipCoverExtraction: !analyzeArtwork || !batch.requiresArtworkSearch,
+            skipCoverExtraction: !batch.analyzeArtwork || !batch.requiresArtworkSearch,
             fileOrder: fileOrder
         ) ?? audioFiles.first
         if batch.shouldResumeArtworkSearch && !isPreparingArtwork { startArtworkSearch() }
@@ -1555,7 +1555,6 @@ public final class ConversionSession: ObservableObject, Identifiable {
             coverImage = embedded.image
             coverPath = nil
             embeddedCoverData = embedded.data
-            isCoverSuppressed = false
         }
         let first = commitAudioFiles(audioFiles, sourceFolderForCLI: sourceFolderForCLI,
                                      fileOrder: fileOrder)

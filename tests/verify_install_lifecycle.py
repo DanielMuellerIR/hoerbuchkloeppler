@@ -2,18 +2,18 @@
 
 import json
 import os
-from pathlib import Path
 import plistlib
 import shutil
-import subprocess
 import signal
+import subprocess
+import time
+from pathlib import Path
 
 from cli_temp import test_workspace
 
-
 REPO = Path(__file__).resolve().parents[1]
-APP_NAME = "Hörbuchklöppler.app"
-REAL_TOOLS = {name: shutil.which(name) for name in ("ditto", "pgrep", "ps", "clang", "xcrun", "git", "swift")}
+APP_EXECUTABLE = "Hörbuchklöppler"
+REAL_TOOLS = {name: shutil.which(name) for name in ("ditto", "ps", "clang", "xcrun", "git", "swift")}
 assert all(REAL_TOOLS.values()), REAL_TOOLS
 
 WRAPPER = r'''#!/usr/bin/env python3
@@ -102,16 +102,32 @@ elif name in ("codesign", "spctl", "ffmpeg", "mediainfo"):
         backup.rename(saved)
         shutil.copytree(saved, backup)
         (backup / "version.txt").write_text("foreign-backup")
-    if name == "codesign" and step == "destination" and race == "parallel_install":
+    if name == "codesign" and step == "destination" and race in ("parallel_install", "parallel_destination"):
         second_env = dict(os.environ, HK_INSTALL_LOG=os.environ["HK_INSTALL_LOG"] + ".second")
         second_env.pop("HK_INSTALL_REPLACE_STEP")
-        second_env.pop("INSTALL_TARGET")
-        second = subprocess.run(["bash", "./install.sh"], env=second_env,
-                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=45)
-        assert second.returncode != 0 and "läuft bereits" in second.stderr, (second.stdout, second.stderr)
-        calls = [json.loads(line) for line in Path(second_env["HK_INSTALL_LOG"]).read_text().splitlines()]
-        assert not any(call["tool"] == "build.sh" for call in calls), calls
-        print("Parallelstart blieb vor dem Build gesperrt.", file=sys.stderr)
+        assert "INSTALL_TARGET" not in second_env, "Installationstoken wird nicht exportiert"
+        if race == "parallel_destination":
+            other = Path.cwd().with_name("second-workspace")
+            shutil.copytree(Path.cwd(), other, symlinks=True, ignore=shutil.ignore_patterns("*.app"))
+            options = [()]
+        else:
+            other = Path.cwd()
+            options = [(), ("--no-install",), ("--no-notarize",)]
+            second_env["HOERBUCHKLOEPPLER_INSTALL_DEST"] = str(destination.with_name("Andere.app"))
+        for flags in options:
+            second_log = Path(second_env["HK_INSTALL_LOG"])
+            second_log.unlink(missing_ok=True)
+            second = subprocess.run(["bash", "./install.sh", *flags], cwd=other, env=second_env,
+                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=45)
+            assert second.returncode != 0 and "läuft bereits" in second.stderr, (flags, second.stdout, second.stderr)
+            calls = [json.loads(line) for line in second_log.read_text().splitlines()]
+            assert any(call["tool"] == "build.sh" for call in calls) == (race == "parallel_destination"), calls
+        print("Parallelstart blieb gesperrt.", file=sys.stderr)
+        sys.exit(27)
+    if name == "codesign" and step == "destination" and race == "terminate_installation":
+        import time
+        Path(os.environ["HK_INSTALL_READY"]).touch()
+        time.sleep(8)
         sys.exit(27)
     if name == "codesign" and step == "destination" and os.environ.get("HK_INSTALL_REPLACE_STEP") == "destination":
         replace_destination()
@@ -133,8 +149,8 @@ elif name == "ditto":
     else:
         os.execv(os.environ["HK_INSTALL_REAL_DITTO"], [name, *args])
 elif name == "ps":
-    pid = args[args.index("-p") + 1]
-    if pid == os.environ.get("HK_INSTALL_CHANGED_PID"):
+    assert not os.environ.get("LC_ALL") and os.environ.get("LC_TIME") == "C", os.environ.get("LC_TIME")
+    if "-p" in args and args[args.index("-p") + 1] == os.environ.get("HK_INSTALL_CHANGED_PID"):
         count_file = Path(os.environ["HK_INSTALL_PS_COUNT"])
         count = int(count_file.read_text()) if count_file.exists() else 0
         count_file.write_text(str(count + 1))
@@ -142,20 +158,18 @@ elif name == "ps":
             print("Sun Aug 30 09:47:56 2026  /controlled/reused-process")
             sys.exit(0)
     os.execv(os.environ["HK_INSTALL_REAL_PS"], [name, *args])
-elif name == "pgrep":
-    os.execv(os.environ["HK_INSTALL_REAL_PGREP"], [name, *args])
 else:
     raise RuntimeError("Unbekanntes Fixture-Werkzeug: " + name)
 '''
 
 
 def write_app(path, executable, version):
-    main = path / "Contents/MacOS/Fixture"
+    main = path / "Contents/MacOS" / APP_EXECUTABLE
     main.parent.mkdir(parents=True)
     shutil.copyfile(executable, main)
     main.chmod(0o755)
     (path / "Contents/Info.plist").write_bytes(plistlib.dumps({
-        "CFBundleExecutable": "Fixture", "CFBundleShortVersionString": version,
+        "CFBundleExecutable": APP_EXECUTABLE, "CFBundleShortVersionString": version,
     }))
     (path / "version.txt").write_text(version)
     resources = path / "Contents/Resources/HoerbuchkloepplerCore_HoerbuchkloepplerCore.bundle/Contents/Resources/bin"
@@ -176,15 +190,14 @@ def run_case(root, executable, name, *, existing=True, arguments=(), failure=Non
     wrappers.mkdir()
     for script in ("install.sh", "script-helpers.sh", "notary-profile.sh"):
         shutil.copyfile(REPO / script, workspace / script)
-    if not set(arguments).intersection({"--no-install", "--no-notarize"}):
-        package = workspace / "tools/InstallBundle"
-        package.parent.mkdir()
-        package.symlink_to(root / "InstallBundle", target_is_directory=True)
+    package = workspace / "tools/InstallBundle"
+    package.parent.mkdir()
+    package.symlink_to(root / "InstallBundle", target_is_directory=True)
     for tool in ("build.sh", "sign-bundle.sh"):
         path = workspace / tool
         path.write_text(WRAPPER)
         path.chmod(0o755)
-    for tool in ("git", "xcrun", "codesign", "spctl", "ditto", "pgrep", "ps", "swift"):
+    for tool in ("git", "xcrun", "codesign", "spctl", "ditto", "ps", "swift"):
         path = wrappers / tool
         path.write_text(WRAPPER)
         path.chmod(0o755)
@@ -204,10 +217,11 @@ def run_case(root, executable, name, *, existing=True, arguments=(), failure=Non
             write_app(destination, executable, "1.0")
     log = case / "calls.jsonl"
     env = dict(os.environ, PATH=str(wrappers) + os.pathsep + os.environ["PATH"],
+               LC_ALL="de_DE.UTF-8", LC_TIME="de_DE.UTF-8",
                HOERBUCHKLOEPPLER_INSTALL_DEST=str(destination),
                HOERBUCHKLOEPPLER_SIGN_IDENTITY="Controlled Fixture Identity",
                NOTARY_PROFILE="controlled-fixture", HK_INSTALL_DEST=str(destination),
-               HK_INSTALL_TEMPLATE=str(template), HK_INSTALL_LOG=str(log),
+               HK_INSTALL_TEMPLATE=str(template), HK_INSTALL_LOG=str(log), HK_INSTALL_READY=str(case / "ready"),
                **{"HK_INSTALL_REAL_" + key.upper(): value for key, value in REAL_TOOLS.items()})
     if failure:
         env["HK_INSTALL_FAIL"] = failure
@@ -216,10 +230,10 @@ def run_case(root, executable, name, *, existing=True, arguments=(), failure=Non
     owned_processes = []
     try:
         if processes:
-            owned_processes.append(subprocess.Popen([str(destination / "Contents/MacOS/Fixture")]))
+            owned_processes.append(subprocess.Popen([destination / "Contents/MacOS" / APP_EXECUTABLE]))
             foreign = case / "foreign.app"
             write_app(foreign, executable, "foreign")
-            owned_processes.append(subprocess.Popen([str(foreign / "Contents/MacOS/Fixture")]))
+            owned_processes.append(subprocess.Popen([foreign / "Contents/MacOS" / APP_EXECUTABLE]))
             if changed_identity:
                 env["HK_INSTALL_CHANGED_PID"] = str(owned_processes[0].pid)
                 env["HK_INSTALL_PS_COUNT"] = str(case / "ps-count")
@@ -233,6 +247,12 @@ def run_case(root, executable, name, *, existing=True, arguments=(), failure=Non
             start_new_session=True,
         ) as installer:
             try:
+                if race == "terminate_installation":
+                    deadline = time.monotonic() + 30
+                    while not (case / "ready").exists() and installer.poll() is None and time.monotonic() < deadline:
+                        time.sleep(0.02)
+                    assert (case / "ready").exists(), "Zielprüfung wurde nicht erreicht"
+                    installer.terminate()
                 stdout, stderr = installer.communicate(timeout=90)
             except subprocess.TimeoutExpired as timeout:
                 try:
@@ -336,19 +356,25 @@ def main():
             assert result.returncode != 0 and "INSTALL OK:" not in result.stdout, name
             assert version == ("1.0" if existing else None), (name, version, result.stderr)
             if name in ("source_rejected", "runtime_rejected"):
-                assert not any(call["tool"] == "pgrep" for call in calls), name
+                assert not any(call["tool"] == "ps" for call in calls), name
             print("PASS:", name, "vorheriger Zustand erhalten, keine Staging-/Backupreste")
 
-        result, _, version, _ = run_case(root, executable, "parallel_install", race="parallel_install")
-        assert result.returncode != 0 and version == "1.0", (version, result.stdout, result.stderr)
-        assert "Parallelstart blieb vor dem Build gesperrt" in result.stderr, result.stderr
+        for race in ("parallel_install", "parallel_destination"):
+            result, _, version, _ = run_case(root, executable, race, race=race)
+            assert result.returncode != 0 and version == "1.0", (version, result.stdout, result.stderr)
+            assert "Parallelstart blieb gesperrt" in result.stderr, result.stderr
+            assert "zurückgerollt" in result.stderr, result.stderr
+            print("PASS:", race, "paralleler Installer übernimmt kein ungeprüftes Bundle")
+
+        result, _, version, _ = run_case(root, executable, "terminate_installation", race="terminate_installation")
+        assert result.returncode == 143 and version == "1.0", (version, result.stdout, result.stderr)
         assert "zurückgerollt" in result.stderr, result.stderr
-        print("PASS: parallel gestarteter Installer übernimmt kein ungeprüftes Bundle")
+        print("PASS: SIGTERM an den Elternprozess erreicht die Installations-Shell und der Rückzug endet vor der Freigabe")
 
         for name, arguments in [("no_install", ["--no-install"]), ("no_notarize", ["--no-notarize"])]:
             result, calls, version, alive = run_case(root, executable, name, arguments=arguments, processes=True)
             assert result.returncode == 0 and version == "1.0" and alive == [True, True], (name, result.stderr)
-            assert not any(call["tool"] in ("pgrep", "swift") for call in calls)
+            assert not any(call["tool"] == "ps" for call in calls)
             assert "INSTALL OK:" not in result.stdout
             print("PASS:", name, "fasst Ziel und laufende Prozesse nicht an")
 
@@ -367,7 +393,7 @@ def main():
                                                 race=step, expected_backup=backup)
             assert result.returncode != 0 and version == "foreign", (name, version, result.stdout, result.stderr)
             if step in ("build", "parent"):
-                assert not any(call["tool"] == "pgrep" for call in calls)
+                assert not any(call["tool"] == "ps" for call in calls)
             if step == "destination" and not existing:
                 assert "Erstinstallation konnte nicht zurückgezogen werden" in result.stderr
                 assert "Voriges Bundle" not in result.stderr

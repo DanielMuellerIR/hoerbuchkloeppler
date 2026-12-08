@@ -396,6 +396,45 @@ struct ProjectTests {
         #expect(session.loadedProjectURL == nil)
     }
 
+    @Test("Eine automatisch gefundene Cover-Vorschau blockiert das Öffnen nicht")
+    func automaticCoverArrivalDoesNotBlockAsyncOpen() async throws {
+        let root = try directory(); defer { try? FileManager.default.removeItem(at: root) }
+        let source = root.appendingPathComponent("Quelle.wav")
+        let url = root.appendingPathComponent("Buch.hkproject")
+        try Data().write(to: source)
+        let handle = try FileHandle(forWritingTo: source)
+        try handle.truncate(atOffset: 64 * 1024 * 1024)
+        try handle.close()
+        let saved = ConversionSession(settings: AudioSettings())
+        saved.audioFiles = [testAudioFile(source)]
+        saved.title = "Anderes Buch"
+        try saved.saveProject(to: url)
+        let session = ConversionSession(settings: AudioSettings())
+        try #require(session.loadedProjectURL == nil)
+        let coverData = try onePixelPNGData()
+        let preview = try #require(CoverArtwork.preview(from: coverData))
+
+        let operation = session.projectOperation
+        let opening = Task { try await session.openProjectAsync(from: url) }
+        let deadline = ContinuousClock.now + .seconds(5)
+        while session.projectOperation == operation, ContinuousClock.now < deadline { await Task.yield() }
+        guard session.projectOperation != operation, session.loadedProjectURL == nil else {
+            opening.cancel()
+            _ = try? await opening.value
+            Issue.record("Projektprüfung wurde nicht im Hintergrund beobachtet")
+            return
+        }
+        // Der Hintergrund-Scan hat eine Vorschau geliefert, ohne die
+        // Revisionsnummer einer bewussten Cover-Auswahl zu ändern.
+        session.coverImage = preview
+        session.embeddedCoverData = coverData
+
+        try await opening.value
+        #expect(session.title == "Anderes Buch")
+        #expect(session.loadedProjectURL == url)
+        #expect(session.embeddedCoverData == nil)
+    }
+
     @Test("Teilen, Zusammenführen, Nummerieren und Undo/Redo erhalten Zeitabschnitte")
     func editing() {
         let source = URL(fileURLWithPath: "/tmp/source.wav")
@@ -586,6 +625,27 @@ struct ProjectTests {
         }
         #expect(try Data(contentsOf: url) == previous)
         #expect(try AudiobookProject.read(from: url).metadata.title == metadata.title)
+
+        project.metadata = metadata
+        project.coverData = Data(count: CoverArtwork.maximumByteCount + 1)
+        #expect(throws: ProjectError.self) { try project.write(to: url) }
+        #expect(try Data(contentsOf: url) == previous)
+    }
+
+    @Test("Ein älteres Projekt mit defekten Coverdaten bleibt ohne Cover nutzbar")
+    func invalidLegacyCoverIsDiscarded() async throws {
+        let root = try directory(); defer { try? FileManager.default.removeItem(at: root) }
+        let url = root.appendingPathComponent("Buch.hkproject")
+        let unreadableCover = Data("kein Bild".utf8)
+        let project = AudiobookProject(sources: [], sections: [], metadata: BookMetadata(),
+                                       settings: AudioSettings(), coverData: unreadableCover, coverSuppressed: false)
+        try JSONEncoder().encode(project).write(to: url)
+        let session = ConversionSession(settings: AudioSettings())
+        try await session.openProjectAsync(from: url)
+        #expect(session.coverImage == nil)
+        #expect(session.embeddedCoverData == nil)
+        #expect(session.loadedProjectURL == url)
+        #expect(throws: ProjectError.self) { try project.write(to: url) }
     }
 
     @Test("Projekt lädt nur in Vorschau und Kapitelmetadaten darstellbare Zeitwerte")
@@ -601,13 +661,14 @@ struct ProjectTests {
         let limit = Double(Int64.max)
 
         let invalidTimes: [[(start: Double, duration: Double)]] = [
-            [(1e20, 1)], [(limit / 600, 1)], [(0, limit / 1000)], [(0, 6e15), (0, 6e15)]
+            [(1e20, 1)], [(limit / 600, 1)], [(0, limit / 1000)], [(0, 6e15), (0, 6e15)], [(0, 0.0005)]
         ]
         for times in invalidTimes {
             project.sections = times.map { time in
                 ProjectSection(id: UUID(), sourceID: section.sourceID, start: time.start, duration: time.duration, title: section.title)
             }
-            try project.write(to: url)
+            #expect(throws: ProjectError.self) { try project.write(to: url) }
+            try JSONEncoder().encode(project).write(to: url)
             #expect { _ = try AudiobookProject.read(from: url) } throws: { error in
                 error.localizedDescription == "Kapitelzeiten oder Gesamtdauer des Projekts sind ungültig."
             }
@@ -639,7 +700,7 @@ struct ProjectTests {
         var project = try session.makeProject(at: root)
         project.formatVersion = 99
         let url = root.appendingPathComponent("future.hkproject")
-        try project.write(to: url)
+        try JSONEncoder().encode(project).write(to: url)
         #expect(throws: (any Error).self) { try session.openProject(from: url) }
         #expect(session.title == "Behalten")
     }

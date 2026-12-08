@@ -27,6 +27,11 @@ MEDIAINFO_URL="https://mediaarea.net/download/binary/mediainfo/${MEDIAINFO_VERSI
 MEDIAINFO_ARCHIVE_SHA256="507605a7c8f1054a6996d99a4ef5b5a0711cfbf2f8ca2ef5161d6ee701ea8015"
 MEDIAINFO_BINARY_SHA256="d070140e4d60b3f49aae1cab752d77dc3611aac451b6109b9d2b1812b602b17e"
 
+WORKSPACE_LOCKED=0
+if [ "${1:-}" = --workspace-locked ]; then
+    WORKSPACE_LOCKED=1
+    shift 2
+fi
 CLI_ONLY=0; DEPS_ONLY=0; FORCE_DEPS=0
 for arg in "$@"; do
     case "$arg" in
@@ -67,6 +72,7 @@ fetch_ffmpeg() (
     local tmp
     tmp="$(mktemp -d)"
     trap 'rm -rf "$tmp"' EXIT
+    hoerbuchkloeppler_exit_on_signal
     curl -fSL --retry 3 --max-time 300 "$FFMPEG_URL" -o "$tmp/ffmpeg.zip"
     verify_sha256 "$tmp/ffmpeg.zip" "$FFMPEG_ARCHIVE_SHA256" "ffmpeg-Archiv"
     unzip -q -o "$tmp/ffmpeg.zip" -d "$tmp"
@@ -99,6 +105,7 @@ fetch_mediainfo() (
         rm -rf "$tmp"
     }
     trap cleanup_mediainfo_download EXIT
+    hoerbuchkloeppler_exit_on_signal
     curl -fSL --retry 3 --max-time 300 "$MEDIAINFO_URL" -o "$tmp/mediainfo.dmg"
     verify_sha256 "$tmp/mediainfo.dmg" "$MEDIAINFO_ARCHIVE_SHA256" "MediaInfo-Archiv"
     hdiutil attach "$tmp/mediainfo.dmg" -nobrowse -readonly -mountpoint "$mnt" >/dev/null
@@ -181,6 +188,9 @@ build_app() {
     log "App gebaut: ./$(basename "$app")  (zum Testen: open \"./$(basename "$app")\")"
 }
 
+if [ "$WORKSPACE_LOCKED" -eq 0 ]; then
+    hoerbuchkloeppler_run_workspace ./build.sh "$@"
+fi
 ensure_deps
 [[ "$DEPS_ONLY" == 1 ]] && { log "Fertig (nur Binaries)."; exit 0; }
 build_cli

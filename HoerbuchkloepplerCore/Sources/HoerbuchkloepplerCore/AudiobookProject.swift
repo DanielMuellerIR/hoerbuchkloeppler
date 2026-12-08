@@ -80,6 +80,10 @@ public struct AudiobookProject: Codable, Sendable {
     }
 
     public func write(to url: URL) throws {
+        try validate(at: url)
+        if !coverSuppressed, let coverData, CoverArtwork.thumbnail(from: coverData, maximumDimension: 2_000) == nil {
+            throw ProjectError.invalid("Coverdaten im Projekt enthalten kein lesbares Bild.")
+        }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         let data = try encoder.encode(self)
@@ -98,33 +102,45 @@ public struct AudiobookProject: Codable, Sendable {
             }
         }
         let project = try JSONDecoder().decode(Self.self, from: data)
-        let ids = Set(project.sources.map(\.id))
-        guard ids.count == project.sources.count,
-              project.sources.allSatisfy({ $0.location.isWellFormed && $0.readLocation.isWellFormed }),
-              Set(project.sections.map(\.id)).count == project.sections.count,
-              project.sections.allSatisfy({ ids.contains($0.sourceID) }),
-              (project.coverData?.count ?? 0) <= CoverArtwork.maximumByteCount else {
-            throw ProjectError.invalid("Ungültige Quellen, Abschnitte oder Coverdaten im Projekt.")
-        }
-        guard sectionsHaveRepresentableTimes(project.sections) else {
-            throw ProjectError.invalid("Kapitelzeiten oder Gesamtdauer des Projekts sind ungültig.")
-        }
+        try project.validate(at: url)
         return project
     }
 
-    private static func sectionsHaveRepresentableTimes(_ sections: [ProjectSection]) -> Bool {
-        // Vorschau und FFmetadata verwenden Int64-Zeitwerte mit verschiedenen
-        // Skalen. Double(Int64.max) rundet auf den ersten unzulässigen Wert auf.
-        let exclusiveLimit = Double(Int64.max)
-        var duration: Double = 0
-        for section in sections {
-            guard section.start.isFinite, section.start >= 0,
-                  section.duration.isFinite, section.duration > 0,
-                  (section.start + section.duration) * 600 < exclusiveLimit else { return false }
-            duration += section.duration
-            guard duration * 1000 < exclusiveLimit else { return false }
+    private func validate(at url: URL) throws {
+        guard formatVersion == Self.currentVersion else {
+            throw ProjectError.invalid("Projektversion \(formatVersion) wird nicht unterstützt.")
         }
-        return true
+        let ids = Set(sources.map(\.id))
+        guard ids.count == sources.count,
+              sources.allSatisfy({ $0.location.isWellFormed && $0.readLocation.isWellFormed }),
+              Set(sections.map(\.id)).count == sections.count,
+              sections.allSatisfy({ ids.contains($0.sourceID) }),
+              (coverData?.count ?? 0) <= CoverArtwork.maximumByteCount else {
+            throw ProjectError.invalid("Ungültige Quellen, Abschnitte oder Coverdaten im Projekt.")
+        }
+        // Die Vorschau verwendet 600 Ticks pro Sekunde. Double(Int64.max)
+        // rundet auf den ersten unzulässigen Wert auf.
+        let exclusiveLimit = Double(Int64.max)
+        let invalidTime = ProjectError.invalid("Kapitelzeiten oder Gesamtdauer des Projekts sind ungültig.")
+        let sourceURLs = Dictionary(uniqueKeysWithValues: sources.map { ($0.id, $0.location.resolve(from: url)) })
+        var duration: Double = 0
+        let files = try sections.map { section in
+            duration += section.duration
+            guard let source = sourceURLs[section.sourceID],
+                  section.start.isFinite, section.start >= 0, section.duration > 0,
+                  (section.start + section.duration) * 600 < exclusiveLimit,
+                  duration * 1_000 < exclusiveLimit else { throw invalidTime }
+            return AudioFile(url: source, startTime: section.start, duration: section.duration, chapterTitle: section.title)
+        }
+        let groups = ConversionPlanner.splitAudioFilesIfNeeded(files, maxDurationHours: settings.normalized().maxDurationHours)
+        do {
+            for group in groups {
+                var timeline = FFMetadata.Timeline()
+                for file in group { _ = try timeline.append(file) }
+            }
+        } catch {
+            throw invalidTime
+        }
     }
 
     private static func readBoundedData(from url: URL) throws -> Data {

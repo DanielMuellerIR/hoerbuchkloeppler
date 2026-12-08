@@ -2,19 +2,24 @@
 
 import json
 import os
-from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+import time
+from pathlib import Path
 
+from cli_temp import install_helper_directory
 
 REPO = Path(__file__).resolve().parents[1]
-APP_NAME = "Hörbuchklöppler.app"
 
 WRAPPER = r'''#!/usr/bin/env python3
 import json, os, shutil, sys
 from pathlib import Path
 name, args = Path(sys.argv[0]).name, sys.argv[1:]
+if name == "swift" and "--package-path" in args:
+    if "--show-bin-path" in args:
+        print(os.environ["HK_RELEASE_HELPER_DIR"])
+    sys.exit(0)
 state_file = Path(os.environ["HK_RELEASE_STATE"])
 state = json.loads(state_file.read_text()) if state_file.exists() else {"active": False, "detaches": 0}
 failure = os.environ.get("HK_RELEASE_FAIL", "")
@@ -26,7 +31,7 @@ def fail(step):
     if failure == step:
         sys.exit(27)
 if name == "install.sh":
-    assert args == ["--no-install"], args
+    assert args == ["--workspace-locked", os.environ["HK_RELEASE_HELPER_DIR"] + "/install-bundle", "--no-install"], args
     fail("install")
     app = Path.cwd() / "Hörbuchklöppler.app/Contents"
     app.mkdir(parents=True)
@@ -46,6 +51,10 @@ elif name == "hdiutil":
         shutil.copytree(Path.cwd() / "Hörbuchklöppler.app", mount / "Hörbuchklöppler.app")
         state.update(active=True, mount=str(mount))
         save()
+        if failure == "terminate":
+            import time
+            Path(os.environ["HK_RELEASE_READY"]).touch()
+            time.sleep(8)
         fail("attach_partial")
     elif command == "info":
         if failure in ("info", "info_detached") and "mount" in state:
@@ -97,7 +106,7 @@ else:
 '''
 
 
-def run_case(root, name, failure=None, arguments=("--no-finder-layout",), version="1.2.3"):
+def run_case(root, name, helper_dir, failure=None, arguments=("--no-finder-layout",), version="1.2.3"):
     case = root / name
     workspace = case / "workspace"
     workspace.mkdir(parents=True)
@@ -110,7 +119,7 @@ def run_case(root, name, failure=None, arguments=("--no-finder-layout",), versio
     (workspace / "VERSION").write_text(version + "\n")
     if failure != "notices":
         shutil.copyfile(REPO / "THIRD-PARTY-NOTICES.md", workspace / "THIRD-PARTY-NOTICES.md")
-    for tool in ("install.sh", "hdiutil", "codesign", "xcrun", "spctl", "git", "sync", "sleep", "osascript", "security"):
+    for tool in ("install.sh", "hdiutil", "codesign", "xcrun", "spctl", "git", "sync", "sleep", "osascript", "security", "swift"):
         path = (workspace if tool == "install.sh" else wrappers) / tool
         path.write_text(WRAPPER)
         path.chmod(0o755)
@@ -121,11 +130,29 @@ def run_case(root, name, failure=None, arguments=("--no-finder-layout",), versio
     log = case / "calls.jsonl"
     state_file = case / "state.json"
     env = dict(os.environ, PATH=str(wrappers) + os.pathsep + os.environ["PATH"],
+               HK_RELEASE_HELPER_DIR=helper_dir,
                TMPDIR=str(temporary), HK_RELEASE_LOG=str(log), HK_RELEASE_STATE=str(state_file),
+               HK_RELEASE_READY=str(case / "ready"),
                HK_RELEASE_FAIL=failure or "", HOERBUCHKLOEPPLER_SIGN_IDENTITY="Controlled Fixture Identity",
                NOTARY_PROFILE="controlled-fixture")
-    result = subprocess.run(["bash", str(workspace / "release.sh"), *arguments],
-                            env=env, capture_output=True, text=True, timeout=30)
+    command = ["bash", str(workspace / "release.sh"), *arguments]
+    if failure == "terminate":
+        with subprocess.Popen(command, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as release:
+            try:
+                deadline = time.monotonic() + 10
+                while release.poll() is None and not (case / "ready").exists() and time.monotonic() < deadline:
+                    time.sleep(0.02)
+                assert (case / "ready").exists(), "Das Image wurde nicht eingehängt"
+                release.terminate()
+                stdout, stderr = release.communicate(timeout=10)
+            finally:
+                if release.poll() is None:
+                    release.kill()
+                    release.wait(timeout=10)
+        result = subprocess.CompletedProcess(command, release.returncode, stdout, stderr)
+        assert result.returncode == 143, (stdout, stderr)
+    else:
+        result = subprocess.run(command, env=env, capture_output=True, text=True, timeout=30)
     calls = [json.loads(line) for line in log.read_text().splitlines()] if log.exists() else []
     state = json.loads(state_file.read_text()) if state_file.exists() else {}
     success = failure in (None, "detach_once") and version == "1.2.3" and "--publish" not in arguments
@@ -136,6 +163,8 @@ def run_case(root, name, failure=None, arguments=("--no-finder-layout",), versio
     assert not list(temporary.iterdir()), name
     preserved_work = list(dist.glob(".release-work.*"))
     assert bool(preserved_work) == preserved, (name, result.stderr)
+    if failure == "terminate":
+        assert not state["active"] and state["detaches"] == 1, (name, state)
     if preserved:
         assert len(preserved_work) == 1 and (preserved_work[0] / "working.dmg").exists(), name
     assert all(call["tool"] != "osascript" for call in calls), name
@@ -143,7 +172,7 @@ def run_case(root, name, failure=None, arguments=("--no-finder-layout",), versio
         assert state["manifest"] == {"app": True, "notices": True, "applications": True}, state
         sequence = [(call["tool"], call["args"][:2]) for call in calls]
         working_image = next(call["args"][-1] for call in calls if call["tool"] == "hdiutil" and call["args"][0] == "create")
-        ordered = [("install.sh", ["--no-install"]), ("xcrun", ["stapler", "validate"]),
+        ordered = [("install.sh", ["--workspace-locked", helper_dir + "/install-bundle"]), ("xcrun", ["stapler", "validate"]),
                    ("hdiutil", ["create", "-srcfolder"]), ("hdiutil", ["attach", working_image]),
                    ("hdiutil", ["convert", working_image]),
                    ("codesign", ["--force", "--timestamp"]), ("xcrun", ["notarytool", "submit"]),
@@ -174,14 +203,15 @@ def run_case(root, name, failure=None, arguments=("--no-finder-layout",), versio
 
 
 def main():
+    helper_dir = install_helper_directory(REPO)
     with tempfile.TemporaryDirectory(prefix="hk-release-fixtures-") as directory:
         root = Path(directory).resolve()
         for failure in (None, "install", "app_validate", "create", "create_partial", "attach", "attach_partial",
                         "notices", "detach_once", "detach", "detach_lies", "info", "info_detached", "convert",
-                        "sign", "profile", "notary", "staple", "dmg_validate", "gatekeeper"):
-            run_case(root, failure or "success", failure)
-        run_case(root, "invalid_version", version="../invalid")
-        run_case(root, "no_publish", arguments=("--publish",))
+                        "sign", "profile", "notary", "staple", "dmg_validate", "gatekeeper", "terminate"):
+            run_case(root, failure or "success", helper_dir, failure)
+        run_case(root, "invalid_version", helper_dir, version="../invalid")
+        run_case(root, "no_publish", helper_dir, arguments=("--publish",))
 
 
 if __name__ == "__main__":

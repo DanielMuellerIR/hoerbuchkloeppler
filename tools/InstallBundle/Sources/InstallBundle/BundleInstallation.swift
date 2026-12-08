@@ -34,6 +34,14 @@ struct BundleInstallation: Codable {
         try openParent().require(destination, toBe: originalDestination)
     }
 
+    func withDestinationLock<Result>(_ operation: () throws -> Result) throws -> Result {
+        let parent = try openParent()
+        return try parent.withInstallationLock(for: destinationPath) {
+            try parent.require(destination, toBe: originalDestination)
+            return try operation()
+        }
+    }
+
     func createStaging() throws -> FileIdentity {
         let parent = try openParent()
         try parent.require(destination, toBe: originalDestination)

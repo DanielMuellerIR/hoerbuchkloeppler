@@ -46,7 +46,28 @@
 set -euo pipefail
 
 APP_NAME="Hörbuchklöppler"
+APP="./${APP_NAME}.app"
 DEST="${HOERBUCHKLOEPPLER_INSTALL_DEST:-/Applications/${APP_NAME}.app}"
+INSTALL_TOOL=""
+INSTALL_TARGET=""
+
+case "${1:-}" in
+  --workspace-locked)
+    INSTALL_TOOL="$2"
+    shift 2
+    if [ "${1:-}" = --initial-target ]; then
+      DEST="$2"
+      INITIAL_PARENT="$3"
+      INITIAL_DEST="$4"
+      shift 4
+    fi
+    ;;
+  --install-target)
+    INSTALL_TOOL="$2"
+    INSTALL_TARGET="$3"
+    shift 3
+    ;;
+esac
 
 NOTARIZE=1
 INSTALL=1
@@ -72,7 +93,7 @@ source "./script-helpers.sh"
 # Ein benutzerdefiniertes Testziel darf den späteren Staging-Pfad nicht auf ein
 # breites oder unerwartetes Dateisystemziel lenken. `--no-install` braucht diese
 # Prüfung nicht, weil dieser Modus DEST überhaupt nicht anfasst.
-if [ "$INSTALL" -eq 1 ] && [ "$NOTARIZE" -eq 1 ]; then
+if [ "$INSTALL" -eq 1 ] && [ "$NOTARIZE" -eq 1 ] && [ -z "$INSTALL_TOOL" ]; then
   case "$DEST" in
     /*/*.app) ;;
     *) echo "✗ Installationsziel muss ein absoluter .app-Pfad unterhalb eines Ordners sein: $DEST" >&2
@@ -107,42 +128,59 @@ if [ "$INSTALL" -eq 1 ] && [ "$NOTARIZE" -eq 1 ]; then
 fi
 
 # ── Notar-Profil VOR dem teuren Build prüfen (schneller Fehlschlag) ──────────
-if [ "$NOTARIZE" -eq 1 ]; then
-  # shellcheck source=notary-profile.sh
-  source "./notary-profile.sh"
-  hoerbuchkloeppler_require_notary_profile
+if [ -z "$INSTALL_TOOL" ]; then
+  if [ "$NOTARIZE" -eq 1 ]; then
+    # shellcheck source=notary-profile.sh
+    source "./notary-profile.sh"
+    hoerbuchkloeppler_require_notary_profile
+    if [ "$INSTALL" -eq 1 ]; then
+      hoerbuchkloeppler_run_workspace ./install.sh --initial-target "$DEST" \
+        "${INITIAL_PARENT#Directory:}" "${INITIAL_DEST#Directory:}" "$@"
+    fi
+  fi
+  hoerbuchkloeppler_run_workspace ./install.sh "$@"
 fi
 
-# ── Developer-ID-Identität ermitteln (public-safe: nichts Privates im Skript,
-#    wird zur Laufzeit aus dem Schlüsselbund gelesen) ─────────────────────────
-SIGN_IDENTITY="${HOERBUCHKLOEPPLER_SIGN_IDENTITY:-}"
-if [ -z "$SIGN_IDENTITY" ]; then
-  SIGN_IDENTITY="$(security find-identity -v -p codesigning \
-    | awk -F'"' '/Developer ID Application/{print $2; exit}')"
-fi
-if [ -z "$SIGN_IDENTITY" ]; then
-  echo "✗ Kein 'Developer ID Application'-Zertifikat im Schlüsselbund gefunden." >&2
-  echo "  Ohne Developer ID kann nicht signiert/notarisiert werden." >&2
-  exit 1
-fi
-log "Signatur-Identität: $SIGN_IDENTITY"
+verify_bundle() {
+  local bundle="$1" label="$2" bin="$1/Contents/Resources/HoerbuchkloepplerCore_HoerbuchkloepplerCore.bundle/Contents/Resources/bin"
+  codesign --verify --deep --strict "$bundle"
+  xcrun stapler validate "$bundle"
+  spctl --assess --type execute -vv "$bundle" 2>&1 | sed 's/^/    /'
+  "$bin/ffmpeg" -version >/dev/null 2>&1 \
+    || { echo "✗ Gebündeltes ffmpeg startet in $label nicht." >&2; exit 1; }
+  "$bin/mediainfo" --Version >/dev/null 2>&1 \
+    || { echo "✗ Gebündeltes mediainfo startet in $label nicht." >&2; exit 1; }
+}
 
-run_installation() {
-  set -euo pipefail
-  source "./script-helpers.sh"
+bundle_executable_name() {
+  local name
+  name="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Contents/Info.plist" 2>/dev/null || true)"
+  case "$name" in
+    ""|*/*) echo "✗ Build-Ergebnis enthält keinen sicheren CFBundleExecutable-Namen." >&2; return 1 ;;
+  esac
+  printf '%s\n' "$name"
+}
+
+build_signed_bundle() {
+  local sign_identity="${HOERBUCHKLOEPPLER_SIGN_IDENTITY:-}"
+  if [ -z "$sign_identity" ]; then
+    sign_identity="$(hoerbuchkloeppler_find_sign_identity)"
+  fi
+  if [ -z "$sign_identity" ]; then
+    echo "✗ Kein 'Developer ID Application'-Zertifikat im Schlüsselbund gefunden." >&2
+    echo "  Ohne Developer ID kann nicht signiert/notarisiert werden." >&2
+    exit 1
+  fi
+  log "Signatur-Identität: $sign_identity"
 
   # ── 1. Release-Build (baut Core/CLI/App; App landet ad-hoc im Projekt-Root) ──
-  ./build.sh
-  APP="./${APP_NAME}.app"
+  ./build.sh --workspace-locked "$INSTALL_TOOL"
   [ -d "$APP" ] || { echo "✗ Build-Ergebnis fehlt: $APP" >&2; exit 1; }
-  APP_EXECUTABLE_NAME="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Contents/Info.plist" 2>/dev/null || true)"
-  case "$APP_EXECUTABLE_NAME" in
-    ""|*/*) echo "✗ Build-Ergebnis enthält keinen sicheren CFBundleExecutable-Namen." >&2; exit 1 ;;
-  esac
+  bundle_executable_name >/dev/null
 
   # ── 2. Mit Developer ID + Hardened Runtime signieren (innen→außen) ───────────
   log "Signiere Bundle mit Developer ID + Hardened Runtime (eingebettete Programme → App)…"
-  ./sign-bundle.sh "$APP" "$SIGN_IDENTITY"
+  ./sign-bundle.sh "$APP" "$sign_identity"
 
   # ── 3. Notarisieren (optional): als ZIP hochladen, --wait blockt bis fertig ──
   if [ "$NOTARIZE" -eq 1 ]; then
@@ -153,6 +191,7 @@ run_installation() {
       temp_dir="$(mktemp -d)"
       zip="$temp_dir/${APP_NAME}.zip"
       trap 'rm -rf "$temp_dir"' EXIT
+      hoerbuchkloeppler_exit_on_signal
       ditto -c -k --keepParent "$APP" "$zip"
       xcrun notarytool submit "$zip" --keychain-profile "$NOTARY_PROFILE" --wait
     )
@@ -160,7 +199,6 @@ run_installation() {
     # Ticket ans Bundle heften → validiert auch OFFLINE (ohne Netz).
     log "Hefte Notarisierungs-Ticket ans Bundle…"
     xcrun stapler staple "$APP"
-    xcrun stapler validate "$APP"
   else
     log "⚠ --no-notarize: nur Developer-ID-signierter Test-Build (kein Notary-Ticket)."
   fi
@@ -168,52 +206,39 @@ run_installation() {
   # Die Signatur des Build-Artefakts immer prüfen. Ohne Notarisierung endet der
   # Schnellpfad HIER: Er darf weder eine laufende App beenden noch unter
   # /Applications löschen oder kopieren.
-  codesign --verify --deep --strict "$APP"
   if [ "$NOTARIZE" -eq 0 ]; then
+    codesign --verify --deep --strict "$APP"
     VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Contents/Info.plist" 2>/dev/null || echo "?")"
     echo
     echo "TEST BUILD OK: $APP ($VERSION) — nicht installiert"
     exit 0
   fi
+}
 
+verify_source_bundle() {
   # Gatekeeper muss das tatsächlich zu installierende Quell-Bundle akzeptieren,
   # bevor der Installationspfad irgendeine Mutation unter /Applications ausführt.
   log "Prüfe Notarisierung und Gatekeeper-Freigabe des Build-Artefakts…"
-  xcrun stapler validate "$APP"
-  spctl --assess --type execute -vv "$APP" 2>&1 | sed 's/^/    /'
-
   # Vor jeder Mutation unter /Applications beide tatsächlich eingebetteten
   # Laufzeitprogramme starten. Ein bloß vorhandenes oder signiertes Binary kann
   # trotzdem durch eine falsche Architektur oder beschädigte Payload unbrauchbar
   # sein.
-  RESOURCE_BIN="$APP/Contents/Resources/HoerbuchkloepplerCore_HoerbuchkloepplerCore.bundle/Contents/Resources/bin"
-  APP_FFMPEG="$RESOURCE_BIN/ffmpeg"
-  APP_MEDIAINFO="$RESOURCE_BIN/mediainfo"
-  [ -x "$APP_FFMPEG" ] || { echo "✗ Gebündeltes ffmpeg fehlt oder ist nicht ausführbar." >&2; exit 1; }
-  [ -x "$APP_MEDIAINFO" ] || { echo "✗ Gebündeltes mediainfo fehlt oder ist nicht ausführbar." >&2; exit 1; }
-  "$APP_FFMPEG" -version >/dev/null 2>&1 \
-    || { echo "✗ Gebündeltes ffmpeg startet im Build-Artefakt nicht." >&2; exit 1; }
-  "$APP_MEDIAINFO" --Version >/dev/null 2>&1 \
-    || { echo "✗ Gebündeltes mediainfo startet im Build-Artefakt nicht." >&2; exit 1; }
+  verify_bundle "$APP" "der gebauten App"
   log "Gebündelte Laufzeitprogramme im Build-Artefakt sind ausführbar."
+}
 
-  # Ausstieg für release.sh: notarisiert, aber /Applications bleibt unberührt.
-  if [ "$INSTALL" -eq 0 ]; then
-    VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Contents/Info.plist" 2>/dev/null || echo "?")"
-    echo
-    echo "BUILD OK: $APP ($VERSION) — notarisiert, nicht installiert"
-    exit 0
-  fi
-
+install_target_bundle() {
+  verify_source_bundle
   # ── 4. Nach /Applications installieren (laufende Ziel-Instanz vorher beenden) ─
   install_target() {
     "$INSTALL_TOOL" "$INSTALL_TARGET" "$@"
   }
   install_target require-original
+  DEST="$(install_target destination-path)"
 
   # Nur Prozesse des tatsächlich zu ersetzenden Bundles beenden. Ein pauschales
   # `pkill -x` träfe auch einen Test-Build aus diesem oder einem anderen Worktree.
-  DEST_EXECUTABLE_NAME="$APP_EXECUTABLE_NAME"
+  DEST_EXECUTABLE_NAME="$(bundle_executable_name)"
   if [ -f "$DEST/Contents/Info.plist" ]; then
     installed_executable_name="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$DEST/Contents/Info.plist" 2>/dev/null || true)"
     case "$installed_executable_name" in
@@ -231,14 +256,18 @@ run_installation() {
   process_is_original_destination() {
     hoerbuchkloeppler_process_matches_snapshot "$1" "$2" "$DEST_EXECUTABLE"
   }
-  while IFS= read -r pid; do
-    [ -n "$pid" ] || continue
-    process_snapshot="$(hoerbuchkloeppler_process_snapshot "$pid")"
-    if hoerbuchkloeppler_snapshot_targets_executable "$process_snapshot" "$DEST_EXECUTABLE"; then
+  if [ -n "$DEST_EXECUTABLE" ]; then
+    process_list="$(hoerbuchkloeppler_ps -A -o pid= -o lstart= -o comm=)"
+    while read -r pid candidate; do
+      [[ "$pid" =~ ^[1-9][0-9]*$ ]] || continue
+      hoerbuchkloeppler_snapshot_targets_executable "$candidate" "$DEST_EXECUTABLE" || continue
+      process_snapshot="$(hoerbuchkloeppler_process_snapshot "$pid")"
+      if hoerbuchkloeppler_snapshot_targets_executable "$process_snapshot" "$DEST_EXECUTABLE"; then
         destination_pids+=("$pid")
         destination_identities+=("$process_snapshot")
-    fi
-  done < <(pgrep -x "$DEST_EXECUTABLE_NAME" 2>/dev/null || true)
+      fi
+    done <<< "$process_list"
+  fi
   if [ "${#destination_pids[@]}" -gt 0 ]; then
     log "Beende laufende ${APP_NAME}-Instanz aus $DEST"
     for index in "${!destination_pids[@]}"; do
@@ -295,33 +324,19 @@ run_installation() {
     exit "$status"
   }
   trap rollback_install EXIT
+  hoerbuchkloeppler_exit_on_signal
   STAGED_IDENTITY="$(install_target stage)"
   ditto "$APP" "$STAGED"
 
   # Die tatsächlich kopierte Staging-App vollständig prüfen. Nur so kann ein
   # Kopierfehler nicht erst auffallen, nachdem die vorige Installation ersetzt ist.
-  codesign --verify --deep --strict "$STAGED"
-  xcrun stapler validate "$STAGED"
-  spctl --assess --type execute -vv "$STAGED" 2>&1 | sed 's/^/    /'
-  STAGED_RESOURCE_BIN="$STAGED/Contents/Resources/HoerbuchkloepplerCore_HoerbuchkloepplerCore.bundle/Contents/Resources/bin"
-  "$STAGED_RESOURCE_BIN/ffmpeg" -version >/dev/null 2>&1 \
-    || { echo "✗ Gebündeltes ffmpeg startet im Staging-Bundle nicht." >&2; exit 1; }
-  "$STAGED_RESOURCE_BIN/mediainfo" --Version >/dev/null 2>&1 \
-    || { echo "✗ Gebündeltes mediainfo startet im Staging-Bundle nicht." >&2; exit 1; }
+  verify_bundle "$STAGED" "der Staging-Kopie"
 
   REPLACE_STARTED=1
   install_target replace "$STAGED_IDENTITY"
 
   # ── 5. Signatur, Ticket, Gatekeeper und Laufzeitprogramme am Ziel prüfen ────
-  codesign --verify --deep --strict "$DEST"
-  xcrun stapler validate "$DEST"
-  # spctl bewertet zusätzlich die Gatekeeper-Freigabe der installierten Kopie.
-  spctl --assess --type execute -vv "$DEST" 2>&1 | sed 's/^/    /'
-  DEST_RESOURCE_BIN="$DEST/Contents/Resources/HoerbuchkloepplerCore_HoerbuchkloepplerCore.bundle/Contents/Resources/bin"
-  "$DEST_RESOURCE_BIN/ffmpeg" -version >/dev/null 2>&1 \
-    || { echo "✗ Gebündeltes ffmpeg startet nach der Installation nicht." >&2; exit 1; }
-  "$DEST_RESOURCE_BIN/mediainfo" --Version >/dev/null 2>&1 \
-    || { echo "✗ Gebündeltes mediainfo startet nach der Installation nicht." >&2; exit 1; }
+  verify_bundle "$DEST" "der installierten App"
   log "Gebündelte Laufzeitprogramme im installierten Bundle sind ausführbar."
 
   # Erst nach allen Zielprüfungen ist das alte Bundle entbehrlich.
@@ -334,13 +349,24 @@ run_installation() {
   echo "INSTALL OK: $DEST ($VERSION)"
 }
 
-if [ "$INSTALL" -eq 1 ] && [ "$NOTARIZE" -eq 1 ]; then
-  INSTALL_PACKAGE="./tools/InstallBundle"
-  swift build --package-path "$INSTALL_PACKAGE" --product install-bundle >&2
-  INSTALL_TOOL="$(swift build --package-path "$INSTALL_PACKAGE" --show-bin-path)/install-bundle"
-  export APP_NAME DEST INSTALL NOTARIZE SIGN_IDENTITY NOTARY_PROFILE INSTALL_TOOL
-  export -f log run_installation
-  exec "$INSTALL_TOOL" run-locked "$DEST_PARENT" "$DEST_BASENAME" "$$" \
-    "${INITIAL_PARENT#Directory:}" "${INITIAL_DEST#Directory:}"
+if [ -n "$INSTALL_TARGET" ]; then
+  install_target_bundle
+  exit 0
 fi
-run_installation
+
+if [ "$INSTALL" -eq 1 ] && [ "$NOTARIZE" -eq 1 ]; then
+  INSTALL_TARGET="$("$INSTALL_TOOL" capture "$(dirname "$DEST")" "$(basename "$DEST")" "$$" \
+    "$INITIAL_PARENT" "$INITIAL_DEST")"
+fi
+build_signed_bundle
+
+if [ "$INSTALL" -eq 1 ]; then
+  exec "$INSTALL_TOOL" run-locked "$INSTALL_TARGET" "$BASH" ./install.sh \
+    --install-target "$INSTALL_TOOL" "$INSTALL_TARGET"
+fi
+
+# Ausstieg für release.sh: notarisiert, aber /Applications bleibt unberührt.
+verify_source_bundle
+VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Contents/Info.plist" 2>/dev/null || echo "?")"
+echo
+echo "BUILD OK: $APP ($VERSION) — notarisiert, nicht installiert"

@@ -83,11 +83,6 @@ enum OwnedTemporaryDirectory {
         return pid_t(pid)
     }
 
-    static func hasLiveOwner(_ url: URL) -> Bool {
-        guard let pid = ownerPID(url) else { return false }
-        return Darwin.kill(pid_t(pid), 0) == 0 || errno == EPERM
-    }
-
     static func matches(_ url: URL, identity: FileSystemIdentity, owner: pid_t) -> Bool {
         guard let current = FileSystemEntry.identity(at: url, followSymlink: false) else {
             return false
@@ -99,7 +94,7 @@ enum OwnedTemporaryDirectory {
     /// Verzeichnis-Deskriptor. Weder Symlinks noch ein später am sichtbaren Pfad
     /// eingesetztes Ersatzverzeichnis werden dabei rekursiv verfolgt.
     private static func removeDirectoryContentsBound(to descriptor: Int32) -> Bool {
-        let duplicate = Darwin.dup(descriptor)
+        let duplicate = Darwin.fcntl(descriptor, F_DUPFD_CLOEXEC, 0)
         guard duplicate >= 0, let stream = Darwin.fdopendir(duplicate) else {
             if duplicate >= 0 { _ = Darwin.close(duplicate) }
             return false

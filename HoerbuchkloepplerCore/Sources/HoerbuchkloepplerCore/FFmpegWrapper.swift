@@ -777,10 +777,6 @@ public enum FFmpegWrapper {
         return nil
     }
 
-    static func extractTimeFromFFmpeg(_ output: String) -> String? {
-        extractTimesFromFFmpeg(output).last
-    }
-
     private static let progressTimePattern = try? NSRegularExpression(
         pattern: #"time=([0-9]{2,}:[0-9]{2}:[0-9]{2}\.[0-9]{2})"#
     )

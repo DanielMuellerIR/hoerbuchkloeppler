@@ -31,6 +31,11 @@
 #   RELEASE OK: <pfad-zum-dmg> (<version>)
 set -euo pipefail
 
+INSTALL_TOOL=""
+if [ "${1:-}" = --workspace-locked ]; then
+  INSTALL_TOOL="$2"
+  shift 2
+fi
 FINDER_LAYOUT=1
 for arg in "$@"; do
   case "$arg" in
@@ -48,6 +53,13 @@ VOLNAME="$APP_NAME"
 # shellcheck source=script-helpers.sh
 source "./script-helpers.sh"
 VERSION="$(hoerbuchkloeppler_read_version)"
+if [ -z "$INSTALL_TOOL" ]; then
+  # Die interaktive Einrichtung braucht den Vordergrund des Terminals.
+  # shellcheck source=notary-profile.sh
+  source "./notary-profile.sh"
+  hoerbuchkloeppler_require_notary_profile
+  hoerbuchkloeppler_run_workspace ./release.sh "$@"
+fi
 # build.sh leert build/ bei jedem App-Build. Fertige Images liegen in dist/.
 DIST="dist"
 DMG="$DIST/${APP_NAME}-${VERSION}.dmg"
@@ -93,12 +105,13 @@ cleanup() {
   rm -rf "$MOUNT_ROOT"
 }
 trap cleanup EXIT
+hoerbuchkloeppler_exit_on_signal
 
 # ── 1. Bauen, signieren, App notarisieren — ohne zu installieren ─────────────
 # install.sh ist der geprüfte Weg dorthin; --no-install steigt genau vor dem
 # Kopieren nach /Applications aus.
 log "Baue, signiere und notarisiere die App (install.sh --no-install)…"
-./install.sh --no-install
+./install.sh --workspace-locked "$INSTALL_TOOL" --no-install
 
 xcrun stapler validate "$APP"
 
@@ -171,16 +184,10 @@ rm -f "$RW_DMG"
 # ── 3. DMG signieren, notarisieren, stapeln ─────────────────────────────────
 SIGN_IDENTITY="${HOERBUCHKLOEPPLER_SIGN_IDENTITY:-}"
 if [ -z "$SIGN_IDENTITY" ]; then
-  SIGN_IDENTITY="$(security find-identity -v -p codesigning \
-    | awk -F'"' '/Developer ID Application/ && !found {print $2; found=1}')"
+  SIGN_IDENTITY="$(hoerbuchkloeppler_find_sign_identity)"
 fi
 log "Signiere und notarisiere das DMG…"
 codesign --force --timestamp --sign "$SIGN_IDENTITY" "$STAGING_DMG"
-
-# install.sh hat das Profil oben bereits geprüft und clone-lokal gemerkt.
-# shellcheck source=notary-profile.sh
-source "./notary-profile.sh"
-hoerbuchkloeppler_require_notary_profile
 
 xcrun notarytool submit "$STAGING_DMG" --keychain-profile "$NOTARY_PROFILE" --wait
 xcrun stapler staple "$STAGING_DMG"

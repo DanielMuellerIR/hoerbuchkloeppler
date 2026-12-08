@@ -182,18 +182,20 @@ struct TemporaryDirectoryTests {
         defer { try? FileManager.default.removeItem(at: root) }
         let unowned = root.appendingPathComponent("HB_Temp_\(UUID().uuidString)")
         let orphan = root.appendingPathComponent("HB_Temp_\(UUID().uuidString)")
+        let occupied = root.appendingPathComponent("HB_Temp_\(UUID().uuidString)")
         let misleading = root.appendingPathComponent("HB_Temp_nicht-eine-uuid")
         for directory in [unowned, misleading] {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
         }
         try OwnedTemporaryDirectory.create(orphan)
+        try OwnedTemporaryDirectory.create(occupied)
         try "987654".write(
             to: orphan.appendingPathComponent(".owner-pid"),
             atomically: true,
             encoding: .utf8
         )
         let old = Date(timeIntervalSince1970: 1)
-        for directory in [unowned, orphan, misleading] {
+        for directory in [unowned, orphan, occupied, misleading] {
             try FileManager.default.setAttributes(
                 [.creationDate: old],
                 ofItemAtPath: directory.path
@@ -207,6 +209,7 @@ struct TemporaryDirectoryTests {
 
         #expect(FileManager.default.fileExists(atPath: unowned.path))
         #expect(FileManager.default.fileExists(atPath: misleading.path))
+        #expect(FileManager.default.fileExists(atPath: occupied.path))
         #expect(!FileManager.default.fileExists(atPath: orphan.path))
     }
 

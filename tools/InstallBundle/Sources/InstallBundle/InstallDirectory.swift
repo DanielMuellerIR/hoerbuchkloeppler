@@ -31,6 +31,7 @@ enum InstallError: LocalizedError {
     case concurrentInstallation(String)
     case previousBundleMissing
     case directoryContents
+    case cleanup(String, any Error)
     case posix(String, Int32)
 
     var errorDescription: String? {
@@ -42,6 +43,7 @@ enum InstallError: LocalizedError {
         case .concurrentInstallation(let destination): "Eine Installation für \(destination) läuft bereits."
         case .previousBundleMissing: "Das vorige Bundle ist an keinem Rückzugspfad eindeutig auffindbar."
         case .directoryContents: "Verzeichnisinhalt konnte nicht sicher gelesen oder entfernt werden."
+        case .cleanup(let name, let error): "\(name): \(error.localizedDescription)"
         case .posix(let operation, let code): "\(operation): \(String(cString: strerror(code)))"
         }
     }
@@ -75,16 +77,14 @@ final class InstallDirectory {
         return FileIdentity(information)
     }
 
-    func acquireInstallationLock(for parentPath: String) throws -> Int32 {
-        let lock = dup(descriptor)
-        guard lock >= 0 else { throw InstallError.posix(parentPath, errno) }
-        if flock(lock, LOCK_EX | LOCK_NB) != 0 {
+    func withInstallationLock<Result>(for path: String, _ operation: () throws -> Result) throws -> Result {
+        if flock(descriptor, LOCK_EX | LOCK_NB) != 0 {
             let code = errno
-            close(lock)
-            if code == EWOULDBLOCK { throw InstallError.concurrentInstallation(parentPath) }
-            throw InstallError.posix(parentPath, code)
+            if code == EWOULDBLOCK { throw InstallError.concurrentInstallation(path) }
+            throw InstallError.posix(path, code)
         }
-        return lock
+        defer { flock(descriptor, LOCK_UN) }
+        return try operation()
     }
 
     func entry(_ name: String) throws -> DirectoryEntry {
@@ -132,7 +132,7 @@ final class InstallDirectory {
         do {
             try removeDirectory(quarantine, identity: identity, depth: 0)
         } catch {
-            throw InstallError.changed(quarantine)
+            throw InstallError.cleanup(quarantine, error)
         }
     }
 
@@ -167,8 +167,8 @@ final class InstallDirectory {
     }
 
     private func names() throws -> [String] {
-        let duplicate = dup(descriptor)
-        guard duplicate >= 0 else { throw InstallError.posix("dup", errno) }
+        let duplicate = fcntl(descriptor, F_DUPFD_CLOEXEC, 0)
+        guard duplicate >= 0 else { throw InstallError.posix("fcntl", errno) }
         guard let stream = fdopendir(duplicate) else {
             let code = errno
             close(duplicate)

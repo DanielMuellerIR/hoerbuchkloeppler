@@ -31,6 +31,13 @@ def system_temporary_directory():
     )
 
 
+def install_helper_directory(repo):
+    package = repo / "tools/InstallBundle"
+    command = ["swift", "build", "--package-path", str(package)]
+    subprocess.run([*command, "--product", "install-bundle"], check=True, stdout=sys.stderr)
+    return subprocess.check_output([*command, "--show-bin-path"], text=True).strip()
+
+
 def owned_temp_directories(directory, pid):
     result = set()
     for pattern in ("HB_Temp_*", "HB_Loudness_*", ".HB_Cleanup_*"):

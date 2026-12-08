@@ -2,12 +2,11 @@
 
 import json
 import os
-from pathlib import Path
 import plistlib
 import shutil
 import subprocess
 import tempfile
-
+from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 REAL_TOOLS = {name: shutil.which(name) for name in ("codesign", "file", "find", "strip", "clang")}

@@ -149,7 +149,7 @@ extension ConversionSession {
         bookMetadata = project.metadata
         settings = project.settings.normalized()
         if project.coverSuppressed { removeCover() }
-        else { embeddedCoverData = project.coverData; coverImage = artwork?.image }
+        else { embeddedCoverData = artwork?.data; coverImage = artwork?.image }
         rememberProjectBindings(bindings, at: url)
         recordProjectSourceIssues(issues, for: bindings)
     }
@@ -161,9 +161,8 @@ extension ConversionSession {
         let previousFiles = audioFiles
         let previousMetadata = bookMetadata
         let previousSettings = settings
-        let previousCoverImage = coverImage
+        let previousCoverRevision = coverRevision
         let previousCoverPath = coverPath
-        let previousCoverData = embeddedCoverData
         let previousCoverSuppressed = isCoverSuppressed
         let fingerprints = projectFingerprints
         let (project, files, bindings, issues, artwork) = try await performFileIO {
@@ -181,7 +180,7 @@ extension ConversionSession {
             throw ProjectError.invalid("Das Öffnen wurde durch eine andere Aktion unterbrochen; bitte erneut öffnen.")
         }
         guard previousFiles == audioFiles, previousMetadata == bookMetadata, previousSettings == settings,
-              previousCoverImage === coverImage, previousCoverPath == coverPath, previousCoverData == embeddedCoverData,
+              previousCoverRevision == coverRevision, previousCoverPath == coverPath,
               previousCoverSuppressed == isCoverSuppressed else {
             throw ProjectError.invalid("Das aktive Projekt wurde beim Öffnen bearbeitet. Bitte erneut öffnen.")
         }

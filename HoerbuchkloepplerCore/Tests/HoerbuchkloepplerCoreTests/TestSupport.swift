@@ -83,9 +83,9 @@ final class ThreadSafeLogProbe: @unchecked Sendable {
 extension ConversionSession {
     @MainActor
     func importAnalyzedFiles(_ files: [AudioFile], analyzeArtwork: Bool = true) async {
-        let token = beginImport()
+        let token = beginImport(analyzeArtwork: analyzeArtwork)
         stageAudioLoadResult(.success(files: files, warnings: []), importToken: token)
-        await finishImport(token, analyzeArtwork: analyzeArtwork)
+        await finishImport(token)
     }
 
     @MainActor

@@ -248,8 +248,8 @@ struct CoverSelectionTests {
         await probe.releaseFirstCall()
     }
 
-    @Test("Eine Auswahl ohne Dateien startet die entwertete Artwork-Suche neu")
-    func emptyImportBatchRestartsArtworkSearch() async throws {
+    @Test("Ein leerer Import nimmt die Artwork-Suche nur mit Cover-Analyse wieder auf", arguments: [true, false])
+    func emptyImportBatchResumesArtworkSearchOnlyWhenRequested(analyzeArtwork: Bool) async throws {
         let source = URL(fileURLWithPath: "/tmp/leerer-batch-kapitel.m4a")
         let artwork = try onePixelPNGData()
         let probe = ArtworkLoaderProbe(dataByURL: [source: artwork])
@@ -275,20 +275,17 @@ struct CoverSelectionTests {
         }
         #expect(probeState.started)
 
-        // Das Auswahlfenster wurde bestätigt, hat aber keine Datei geliefert.
-        // Dieser Batch hat nichts abzuschließen — die laufende Cover-Suche
-        // darf er trotzdem nicht mitnehmen.
-        _ = session.beginImport(expectedItemCount: 0)
+        await session.importFiles([], analyzeArtwork: analyzeArtwork)
         #expect(!session.isImporting)
 
         attempts = 0
-        while session.embeddedCoverData == nil, attempts < 200 {
+        while session.isPreparingArtwork, attempts < 200 {
             attempts += 1
             try await Task.sleep(for: .milliseconds(10))
         }
         probeState = await probe.snapshot()
-        #expect(probeState.calls == [source, source])
-        #expect(session.embeddedCoverData == artwork)
+        #expect(probeState.calls == (analyzeArtwork ? [source, source] : [source]))
+        #expect(session.embeddedCoverData == (analyzeArtwork ? artwork : nil))
         await probe.releaseFirstCall()
     }
 

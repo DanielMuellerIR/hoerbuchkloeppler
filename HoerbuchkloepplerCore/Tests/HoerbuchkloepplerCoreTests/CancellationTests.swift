@@ -560,39 +560,4 @@ struct CancellationIsolationTests {
         #expect(session.completedOutputURLs == [url])
     }
 
-    @Test("Temporäres Verzeichnis erkennt den lebenden Besitzer")
-    func temporaryDirectoryRecognizesLiveOwner() throws {
-        let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("HB_Temp_Test-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: directory) }
-
-        try OwnedTemporaryDirectory.create(directory)
-
-        #expect(OwnedTemporaryDirectory.hasLiveOwner(directory))
-    }
-
-    /// Der Positivfall allein genügt nicht: Fiele die Lebendprüfung weg, bliebe
-    /// er grün, und verwaiste Temp-Verzeichnisse toter Läufe lägen für immer
-    /// als Gigabyte-Leichen herum.
-    @Test("Ohne Marke und mit totem Besitzer gilt ein Verzeichnis als verwaist")
-    func temporaryDirectoryRejectsMissingAndDeadOwner() throws {
-        let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("HB_Temp_Test-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: root) }
-
-        let unmarked = root.appendingPathComponent("ohne-marke")
-        try FileManager.default.createDirectory(at: unmarked, withIntermediateDirectories: true)
-        #expect(!OwnedTemporaryDirectory.hasLiveOwner(unmarked))
-
-        let dead = root.appendingPathComponent("toter-besitzer")
-        try OwnedTemporaryDirectory.create(dead)
-        // Ein kurzlebiges Kind liefert eine PID, die beim Prüfen sicher tot ist.
-        let corpse = Process()
-        corpse.executableURL = URL(fileURLWithPath: "/usr/bin/true")
-        try corpse.run()
-        corpse.waitUntilExit()
-        try Data(String(corpse.processIdentifier).utf8)
-            .write(to: dead.appendingPathComponent(".owner-pid"))
-        #expect(!OwnedTemporaryDirectory.hasLiveOwner(dead))
-    }
 }

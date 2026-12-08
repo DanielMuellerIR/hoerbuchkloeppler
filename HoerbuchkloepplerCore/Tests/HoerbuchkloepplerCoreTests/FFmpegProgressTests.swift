@@ -24,13 +24,13 @@ struct TimeToSecondsTests {
     func tooFewParts() { #expect(FFmpegWrapper.timeToSeconds("01:02") == nil) }
 }
 
-@Suite("FFmpegWrapper – extractTimeFromFFmpeg")
+@Suite("FFmpegWrapper – extractTimesFromFFmpeg")
 struct ExtractTimeTests {
 
     @Test("Zeit aus typischer ffmpeg-Zeile extrahieren")
     func typicalLine() {
         let line = "size=    1024kB time=00:01:23.45 bitrate=  48.0kbits/s speed=  50x"
-        #expect(FFmpegWrapper.extractTimeFromFFmpeg(line) == "00:01:23.45")
+        #expect(FFmpegWrapper.extractTimesFromFFmpeg(line) == ["00:01:23.45"])
     }
 
     @Test("Die Fortschrittszeit überschreitet die 100-Stunden-Grenze")
@@ -40,11 +40,11 @@ struct ExtractTimeTests {
         #expect(parser.consume(Data(":00.05 bitrate=N/A\r".utf8)) == 360_000.05)
     }
 
-    @Test("Zeile ohne time= → nil")
+    @Test("Zeile ohne time= ergibt keine Zeitwerte")
     func noTime() {
-        #expect(FFmpegWrapper.extractTimeFromFFmpeg("frame= 100 fps=25") == nil)
+        #expect(FFmpegWrapper.extractTimesFromFFmpeg("frame= 100 fps=25").isEmpty)
     }
 
-    @Test("Leerer String → nil")
-    func empty() { #expect(FFmpegWrapper.extractTimeFromFFmpeg("") == nil) }
+    @Test("Leerer String ergibt keine Zeitwerte")
+    func empty() { #expect(FFmpegWrapper.extractTimesFromFFmpeg("").isEmpty) }
 }

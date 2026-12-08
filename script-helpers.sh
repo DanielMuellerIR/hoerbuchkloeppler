@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-# Gemeinsame, nebenwirkungsfreie Prüfungen der Build-, Installations- und
+# Gemeinsame Funktionen der Build-, Installations- und
 # Release-Skripte. Diese Datei wird nur eingebunden und nicht direkt ausgeführt.
 
 hoerbuchkloeppler_read_version() {
@@ -15,6 +15,27 @@ hoerbuchkloeppler_read_version() {
     return 1
   fi
   printf '%s\n' "$version"
+}
+
+hoerbuchkloeppler_find_sign_identity() {
+  security find-identity -v -p codesigning \
+    | awk -F'"' '/Developer ID Application/ && !found { print $2; found = 1 }'
+}
+
+hoerbuchkloeppler_run_workspace() {
+  local script="$1" package="./tools/InstallBundle" tool
+  shift
+  swift build --package-path "$package" --product install-bundle >&2
+  tool="$(swift build --package-path "$package" --show-bin-path)/install-bundle"
+  exec "$tool" run-workspace "$(pwd -P)" "$BASH" "$script" --workspace-locked "$tool" "$@"
+}
+
+# Bash führt die EXIT-Bereinigung auch bei weitergeleiteten Abbruchsignalen aus.
+hoerbuchkloeppler_exit_on_signal() {
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  trap 'exit 129' HUP
+  trap 'exit 131' QUIT
 }
 
 hoerbuchkloeppler_mount_is_active() {
@@ -37,12 +58,17 @@ hoerbuchkloeppler_mount_is_active() {
   return 1
 }
 
-# Startzeit und vollständiges Kommando stammen bewusst aus EINEM ps-Snapshot.
+# Die Startzeit braucht das C-Format, das Kommando bleibt dabei UTF-8.
+hoerbuchkloeppler_ps() {
+  LC_ALL= LC_TIME=C LC_CTYPE=en_US.UTF-8 ps -ww "$@"
+}
+
+# Startzeit und Programmname aus argv[0] stammen aus demselben ps-Snapshot.
 # Zwei getrennte Abfragen könnten bei einer wiederverwendeten PID verschiedene
 # Prozesse beobachten und damit die spätere TERM/KILL-Prüfung falsch binden.
 hoerbuchkloeppler_process_snapshot() {
   local pid="$1"
-  ps -ww -p "$pid" -o lstart= -o command= 2>/dev/null || true
+  hoerbuchkloeppler_ps -p "$pid" -o lstart= -o comm= 2>/dev/null || true
 }
 
 hoerbuchkloeppler_snapshot_command() {
@@ -58,10 +84,7 @@ hoerbuchkloeppler_snapshot_command() {
 hoerbuchkloeppler_snapshot_targets_executable() {
   local snapshot="$1" expected_executable="$2" process_command
   process_command="$(hoerbuchkloeppler_snapshot_command "$snapshot")" || return 1
-  case "$process_command" in
-    "$expected_executable"|"$expected_executable "*) return 0 ;;
-    *) return 1 ;;
-  esac
+  [ "$process_command" = "$expected_executable" ]
 }
 
 hoerbuchkloeppler_process_matches_snapshot() {

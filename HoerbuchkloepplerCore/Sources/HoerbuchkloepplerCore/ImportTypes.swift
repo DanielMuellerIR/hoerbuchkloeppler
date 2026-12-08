@@ -147,6 +147,7 @@ public enum FileProviderImportResult: Sendable {
 struct PendingImportBatch {
     var remainingItems: Int
     let canRepresentFolder: Bool
+    let analyzeArtwork: Bool
     let shouldResumeArtworkSearch: Bool
     var audioFiles: [AudioFile] = []
     var imageURLs: [URL] = []
@@ -157,10 +158,11 @@ struct PendingImportBatch {
     var requiresArtworkSearch = false
     var sourceFolder: URL?
 
-    init(expectedItemCount: Int, shouldResumeArtworkSearch: Bool) {
+    init(expectedItemCount: Int, analyzeArtwork: Bool, artworkSearchWasPending: Bool) {
         remainingItems = max(0, expectedItemCount)
         canRepresentFolder = expectedItemCount == 1
-        self.shouldResumeArtworkSearch = shouldResumeArtworkSearch
+        self.analyzeArtwork = analyzeArtwork
+        shouldResumeArtworkSearch = analyzeArtwork && artworkSearchWasPending
     }
 
     mutating func stage(_ result: AudioLoadResult) {

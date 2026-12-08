@@ -2,12 +2,14 @@
 
 import json
 import os
-from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
+from pathlib import Path
 
+from cli_temp import install_helper_directory
 
 REPO = Path(__file__).resolve().parents[1]
 BIN_DIR = Path("HoerbuchkloepplerCore/Sources/HoerbuchkloepplerCore/Resources/bin")
@@ -17,6 +19,10 @@ WRAPPER = r'''#!/usr/bin/env python3
 import json, os, sys, tempfile
 from pathlib import Path
 name, args = Path(sys.argv[0]).name, sys.argv[1:]
+if name == "swift" and "--package-path" in args:
+    if "--show-bin-path" in args:
+        print(os.environ["HK_BUILD_HELPER_DIR"])
+    sys.exit(0)
 failure = os.environ.get("HK_BUILD_FAIL", "")
 state_file = Path(os.environ["HK_BUILD_STATE"])
 state = json.loads(state_file.read_text()) if state_file.exists() else {"active": False, "detaches": 0}
@@ -116,7 +122,7 @@ else:
 '''
 
 
-def run_case(root, name, *, arguments=(), failure=None, cached=True, version="1.2.3", success=True):
+def run_case(root, name, helper_dir, *, arguments=(), failure=None, cached=True, version="1.2.3", success=True):
     case = root / name
     workspace = case / "workspace"
     workspace.mkdir(parents=True)
@@ -146,6 +152,7 @@ def run_case(root, name, *, arguments=(), failure=None, cached=True, version="1.
     hashes = dict(re.findall(r'(FFMPEG_ARCHIVE|FFMPEG_BINARY|MEDIAINFO_ARCHIVE|MEDIAINFO_BINARY)_SHA256="([a-f0-9]+)"', source))
     assert len(hashes) == 4
     env = dict(os.environ, PATH=str(wrappers) + os.pathsep + os.environ["PATH"], TMPDIR=str(temporary),
+               HK_BUILD_HELPER_DIR=helper_dir,
                HK_BUILD_LOG=str(log), HK_BUILD_STATE=str(state_file), HK_BUILD_HASHES=json.dumps(hashes),
                HK_BUILD_WRAPPER=str(wrappers / "shasum"), HK_BUILD_FAIL=failure or "")
     result = subprocess.run(["bash", str(workspace / "build.sh"), *arguments],
@@ -183,23 +190,40 @@ def run_case(root, name, *, arguments=(), failure=None, cached=True, version="1.
 
 
 def main():
+    helper_dir = install_helper_directory(REPO)
     with tempfile.TemporaryDirectory(prefix="hk-build-fixtures-") as directory:
         root = Path(directory).resolve()
+        subprocess.run(
+            [str(Path(helper_dir) / "install-bundle"), "run-workspace", str(root), sys.executable, "-c", """
+import os
+import sys
+workspace = os.stat(sys.argv[1])
+for descriptor in range(3, 256):
+    try:
+        candidate = os.fstat(descriptor)
+    except OSError:
+        continue
+    assert not os.path.samestat(candidate, workspace), descriptor
+""", str(root)],
+            check=True,
+            timeout=10,
+        )
+        print("PASS: Build-Unterprozesse erben den Arbeitsbaum-Deskriptor nicht")
         for name, arguments, cached in [("full_cached", (), True), ("deps_only", ("--deps-only",), False),
                                        ("cli_only", ("--cli-only",), True), ("force_deps", ("--force-deps",), True),
                                        ("corrupt_cache", ("--deps-only",), "corrupt"),
                                        ("nonexecutable_cache", ("--deps-only",), "nonexecutable")]:
-            run_case(root, name, arguments=arguments, cached=cached)
+            run_case(root, name, helper_dir, arguments=arguments, cached=cached)
         for failure in ("curl:ffmpeg.zip", "unzip", "missing_ffmpeg", "checksum:FFMPEG_ARCHIVE", "checksum:FFMPEG_BINARY",
                         "curl:mediainfo.dmg", "checksum:MEDIAINFO_ARCHIVE", "attach", "attach_partial", "missing_pkg", "pkgutil",
                         "detach", "detach_lies", "info", "info_detached", "missing_mediainfo", "checksum:MEDIAINFO_BINARY",
                         "runtime:ffmpeg", "runtime:mediainfo", "empty_runtime:ffmpeg", "empty_runtime:mediainfo"):
-            run_case(root, failure.replace(":", "_"), failure=failure, cached=False, success=False)
+            run_case(root, failure.replace(":", "_"), helper_dir, failure=failure, cached=False, success=False)
         for failure in ("swift", "xcodebuild", "missing_app", "sign"):
-            run_case(root, failure, failure=failure, success=False)
-        run_case(root, "invalid_version", version="../../invalid", success=False)
-        run_case(root, "unknown_option", arguments=("--unknown",), success=False)
-        run_case(root, "help", arguments=("--help",))
+            run_case(root, failure, helper_dir, failure=failure, success=False)
+        run_case(root, "invalid_version", helper_dir, version="../../invalid", success=False)
+        run_case(root, "unknown_option", helper_dir, arguments=("--unknown",), success=False)
+        run_case(root, "help", helper_dir, arguments=("--help",))
 
 
 if __name__ == "__main__":

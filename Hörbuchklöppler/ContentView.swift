@@ -71,7 +71,7 @@ struct ContentView: View {
                     ExportFooterView(
                         busyMessage: flow.activity?.rawValue ?? (coverDrop.isPending ? "Cover wird geladen …" : nil),
                         canExport: canExport,
-                        canOpenCLI: !coverDrop.isPending && session.cliFolderIfRepresentable != nil && kloepplerURL != nil,
+                        canOpenCLI: canHandOffToCLI && session.cliFolderIfRepresentable != nil && kloepplerURL != nil,
                         cliHelp: cliHandoffHelp,
                         export: saveAndExport,
                         cancelWork: {
@@ -113,7 +113,7 @@ struct ContentView: View {
                 .disabled(session.isConverting)
             Button("Projekt speichern …") { projectPanel(save: true) }
                 .keyboardShortcut("s", modifiers: .command)
-                .disabled(session.isConverting || session.isImporting)
+                .disabled(!canSaveProject)
             Button("Rückgängig") { undoRouter.undo() }.disabled(!undoRouter.canUndo)
             Button("Wiederholen") { undoRouter.redo() }.disabled(!undoRouter.canRedo)
             Button("Dateien oder Ordner hinzufügen …", action: chooseImportSources)
@@ -150,6 +150,14 @@ struct ContentView: View {
         !session.isConverting && !session.isImporting && !session.audioFiles.isEmpty
             && !session.isPreparingArtwork && !coverDrop.isPending
             && flow.activity == nil && flow.preview == nil && toolStatus.exportAvailability != .checking
+    }
+
+    private var canSaveProject: Bool {
+        canHandOffToCLI && !session.isPreparingArtwork
+    }
+
+    private var canHandOffToCLI: Bool {
+        !session.isConverting && !session.isImporting && !coverDrop.isPending
     }
 
     private func fileInfoSheet(_ sheet: PresentedWindowSheet) -> some View {
@@ -311,12 +319,18 @@ struct ContentView: View {
 
     private func projectPanel(save: Bool) {
         if save {
+            guard canSaveProject else { return }
             let panel = NSSavePanel()
             panel.nameFieldStringValue = "Hörbuch.hkproject"
             panel.allowedContentTypes = [DocumentOpenCoordinator.projectType]
             presentation.present(panel) { response in
                 guard response == .OK, let url = panel.url else { return }
                 Task {
+                    guard canSaveProject else {
+                        presentation.present(.error(title: "Projekt nicht gespeichert",
+                            message: "Bitte warte, bis Import, Cover-Suche oder Konvertierung abgeschlossen sind."))
+                        return
+                    }
                     do { try await session.saveProjectAsync(to: url) }
                     catch { presentation.present(.error(title: "Projekt nicht gespeichert", message: error.localizedDescription)) }
                 }
@@ -358,7 +372,7 @@ struct ContentView: View {
     }
 
     private func copyAndOpenCLI() {
-        guard !coverDrop.isPending else { return }
+        guard canHandOffToCLI else { return }
         // Über `addLog` allein wäre die Meldung unsichtbar: Das Protokoll zeigt
         // nur das Konvertierungs-Overlay, und das ist beim CLI-Handoff nie offen.
         guard let folderURL = session.cliFolderIfRepresentable else {

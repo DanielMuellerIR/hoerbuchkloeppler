@@ -43,11 +43,11 @@ extension CleanupEntryRecord {
     static func read(
         in cleanupDirectory: URL
     ) -> CleanupEntryRecord? {
-        let marker = cleanupDirectory.appendingPathComponent(
-            markerName
-        )
-        let descriptor = marker.withUnsafeFileSystemRepresentation { path in
-            path.map { Darwin.open($0, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK) } ?? -1
+        let directory = FileSystemEntry.openDirectory(cleanupDirectory)
+        guard directory >= 0 else { return nil }
+        defer { _ = Darwin.close(directory) }
+        let descriptor = markerName.withCString {
+            Darwin.openat(directory, $0, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK)
         }
         guard descriptor >= 0 else { return nil }
         let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
