@@ -2,8 +2,8 @@
 #
 # build.sh — Hörbuchklöppler bauen.
 #
-# Lädt die externen Binaries (ffmpeg, mediainfo) vom offiziellen Upstream — sie
-# liegen bewusst NICHT im Repo (ffmpeg ist GPL + ~76 MB, siehe docs/dependencies.md)
+# Lädt die externen Binaries (ffmpeg, mediainfo) von ihren Anbietern — sie
+# liegen bewusst NICHT im Repo (Lizenz und Größe, siehe docs/dependencies.md)
 # — und baut anschließend Core/CLI (Swift Package) sowie die SwiftUI-App. Die
 # fertige `.app` landet zum bequemen Testen im Repo-Root.
 #
@@ -18,10 +18,6 @@
 set -euo pipefail
 
 BIN_DIR="HoerbuchkloepplerCore/Sources/HoerbuchkloepplerCore/Resources/bin"
-FFMPEG_VERSION="8.1.2"
-FFMPEG_URL="https://evermeet.cx/ffmpeg/ffmpeg-${FFMPEG_VERSION}.zip"
-FFMPEG_ARCHIVE_SHA256="e91df72a1ee7c26606f90dd2dd4dcccc6a75140ff9ea6fdd50faae828b82ba69"
-FFMPEG_BINARY_SHA256="60725ea0467ccaf900bf294d3567c302a802dc661f03bdde6aa7ecc9ccf05c4f"
 MEDIAINFO_VERSION="26.05"   # bei Bedarf mit URL + beiden Prüfsummen zusammen aktualisieren
 MEDIAINFO_URL="https://mediaarea.net/download/binary/mediainfo/${MEDIAINFO_VERSION}/MediaInfo_CLI_${MEDIAINFO_VERSION}_Mac.dmg"
 MEDIAINFO_ARCHIVE_SHA256="507605a7c8f1054a6996d99a4ef5b5a0711cfbf2f8ca2ef5161d6ee701ea8015"
@@ -66,9 +62,31 @@ binary_matches_sha256() {
         && [[ "$(shasum -a 256 "$file" | awk '{print $1}')" == "$expected" ]]
 }
 
+select_ffmpeg_archive() {
+    FFMPEG_ARCH="$(uname -m)"
+    case "$FFMPEG_ARCH" in
+        arm64)
+            FFMPEG_VERSION="9.1"
+            FFMPEG_URL="https://ffmpeg.martin-riedl.de/download/macos/arm64/1795207104_${FFMPEG_VERSION}/ffmpeg.zip"
+            FFMPEG_ARCHIVE_SHA256="1f66e9a690a7f1c9e60b012379f8869c11818d1797f45b21dbb2f2564ba61ae1"
+            FFMPEG_BINARY_SHA256="bc18dd239c4e699e080f0d92d3707004a160da54e12f8d4946e4145080143d40"
+            ;;
+        x86_64)
+            FFMPEG_VERSION="8.1.2"
+            FFMPEG_URL="https://evermeet.cx/ffmpeg/ffmpeg-${FFMPEG_VERSION}.zip"
+            FFMPEG_ARCHIVE_SHA256="e91df72a1ee7c26606f90dd2dd4dcccc6a75140ff9ea6fdd50faae828b82ba69"
+            FFMPEG_BINARY_SHA256="60725ea0467ccaf900bf294d3567c302a802dc661f03bdde6aa7ecc9ccf05c4f"
+            ;;
+        *)
+            echo "Fehler: Keine FFmpeg-Version für die Build-Architektur $FFMPEG_ARCH." >&2
+            return 1
+            ;;
+    esac
+}
+
 fetch_ffmpeg() (
     set -euo pipefail
-    log "Lade ffmpeg ${FFMPEG_VERSION} (evermeet, x86_64 – läuft auf Apple Silicon via Rosetta) …"
+    log "Lade ffmpeg ${FFMPEG_VERSION} (${FFMPEG_ARCH}) …"
     local tmp
     tmp="$(mktemp -d)"
     trap 'rm -rf "$tmp"' EXIT
@@ -77,6 +95,10 @@ fetch_ffmpeg() (
     verify_sha256 "$tmp/ffmpeg.zip" "$FFMPEG_ARCHIVE_SHA256" "ffmpeg-Archiv"
     unzip -q -o "$tmp/ffmpeg.zip" -d "$tmp"
     verify_sha256 "$tmp/ffmpeg" "$FFMPEG_BINARY_SHA256" "ffmpeg-Binary"
+    if ! lipo -verify_arch "$FFMPEG_ARCH" "$tmp/ffmpeg"; then
+        echo "Fehler: Das geprüfte ffmpeg-Binary enthält keinen Code für $FFMPEG_ARCH." >&2
+        exit 1
+    fi
     mv "$tmp/ffmpeg" "$BIN_DIR/ffmpeg"
     chmod +x "$BIN_DIR/ffmpeg"
 )
@@ -133,11 +155,12 @@ fetch_mediainfo() (
 )
 
 ensure_deps() {
+    select_ffmpeg_archive
     mkdir -p "$BIN_DIR"
     if [[ "$FORCE_DEPS" == 1 ]] || ! binary_matches_sha256 "$BIN_DIR/ffmpeg" "$FFMPEG_BINARY_SHA256"; then
         fetch_ffmpeg
     else
-        log "ffmpeg ${FFMPEG_VERSION} schon vorhanden und geprüft."
+        log "ffmpeg ${FFMPEG_VERSION} (${FFMPEG_ARCH}) schon vorhanden und geprüft."
     fi
     if [[ "$FORCE_DEPS" == 1 ]] || ! binary_matches_sha256 "$BIN_DIR/mediainfo" "$MEDIAINFO_BINARY_SHA256"; then
         fetch_mediainfo

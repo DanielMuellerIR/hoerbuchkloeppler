@@ -8,16 +8,20 @@
 
 | Tool | Wofür | Ort | Größe |
 |---|---|---|---|
-| `ffmpeg` | Audio-Slicing/Encoding/Muxing | `HoerbuchkloepplerCore/Sources/HoerbuchkloepplerCore/Resources/bin/ffmpeg` | ~76M |
+| `ffmpeg` | Audio-Slicing/Encoding/Muxing | `HoerbuchkloepplerCore/Sources/HoerbuchkloepplerCore/Resources/bin/ffmpeg` | ~67–76 MB |
 | `mediainfo` | Metadaten-/Bitraten-Auslesen | `…/Resources/bin/mediainfo` | ~14M |
 
 - Statische macOS-Binaries. **Nicht im Repo getrackt** — sie werden vom
   Build-Skript vom jeweiligen Anbieter in `Resources/bin/` geladen. Grund: `ffmpeg`
-  ist GPL (nicht mitverteilen, wenn vermeidbar) und ~76 MB würden das Repo aufblähen.
-- `build.sh` verwendet feste Artefakte (`ffmpeg` 8.1.2, `mediainfo` 26.05).
-  SHA-256-Prüfsummen für Archiv **und** entpacktes Programm werden vor dem Einbau
-  geprüft. Bei einem Upgrade müssen Version, URL und beide Prüfsummen gemeinsam
-  aktualisiert und mit einem realen Konvertierungslauf verifiziert werden.
+  ist GPL und die Binaries würden das Repo aufblähen.
+- `build.sh` wählt FFmpeg passend zur Build-Architektur. Apple-Silicon-Builds
+  enthalten [FFmpeg 9.1 von Martin Riedl](https://ffmpeg.martin-riedl.de/) für
+  `arm64`, Intel-Builds [FFmpeg 8.1.2 von evermeet](https://evermeet.cx/ffmpeg/)
+  für `x86_64`. Beide bieten `aac_at` mit CVBR. MediaInfo 26.05 ist universal.
+- Vor dem Einbau prüft `build.sh` die SHA-256-Prüfsummen von Archiv und
+  entpacktem Programm sowie die Architektur von FFmpeg. Bei einem Upgrade
+  Version, URL und beide Prüfsummen gemeinsam aktualisieren und einen realen
+  Konvertierungslauf prüfen.
 - Beim Build bindet das Package sie via `resources: [.copy("Resources/bin")]`
   (`Package.swift`) → sie landen im `Bundle.module`.
 - Laufzeit-Auflösung: `FFmpegWrapper.getBinaryURL` sucht erst im `Bundle.module`,

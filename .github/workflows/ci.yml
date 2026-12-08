@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   verify:
-    # Das gebündelte FFmpeg ist ein x86_64-Programm.
+    # Prüft den Intel-Build einschließlich des dafür gebündelten FFmpeg.
     runs-on: macos-26-intel
     timeout-minutes: 25
     steps:

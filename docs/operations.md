@@ -10,8 +10,8 @@
 ## Externe Binaries
 
 `ffmpeg` und `mediainfo` sind zur Laufzeit nötig. Sie werden nicht mit dem Repo
-verteilt (Größe + `ffmpeg` ist GPL); das Build-Skript lädt sie vom offiziellen
-Upstream nach `HoerbuchkloepplerCore/Sources/HoerbuchkloepplerCore/Resources/bin/`,
+verteilt (Größe + `ffmpeg` ist GPL); das Build-Skript lädt sie von ihren Anbietern
+nach `HoerbuchkloepplerCore/Sources/HoerbuchkloepplerCore/Resources/bin/`,
 von wo das Package sie via `Bundle.module` einbettet. Zur Laufzeit fällt
 `FFmpegWrapper.getBinaryURL` andernfalls auf ein per Homebrew installiertes
 `ffmpeg`/`mediainfo` im `$PATH` zurück. Details: [dependencies.md](dependencies.md).

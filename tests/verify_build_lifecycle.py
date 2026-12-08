@@ -40,6 +40,13 @@ def write_binary(path):
 if name == "mktemp":
     assert args == ["-d"]
     print(tempfile.mkdtemp(prefix="build-download-", dir=os.environ["TMPDIR"]))
+elif name == "uname":
+    assert args == ["-m"]
+    print(os.environ["HK_BUILD_ARCH"])
+elif name == "lipo":
+    assert args[:2] == ["-verify_arch", os.environ["HK_BUILD_ARCH"]], args
+    assert Path(args[2]).name == "ffmpeg" and Path(args[2]).is_file()
+    fail("lipo")
 elif name == "shasum":
     target = Path(args[-1])
     label = {"ffmpeg.zip": "FFMPEG_ARCHIVE", "mediainfo.dmg": "MEDIAINFO_ARCHIVE",
@@ -122,7 +129,8 @@ else:
 '''
 
 
-def run_case(root, name, helper_dir, *, arguments=(), failure=None, cached=True, version="1.2.3", success=True):
+def run_case(root, name, helper_dir, *, arguments=(), failure=None, cached=True, version="1.2.3",
+             architecture="arm64", success=True):
     case = root / name
     workspace = case / "workspace"
     workspace.mkdir(parents=True)
@@ -134,7 +142,7 @@ def run_case(root, name, helper_dir, *, arguments=(), failure=None, cached=True,
         shutil.copyfile(REPO / script, workspace / script)
     (workspace / "VERSION").write_text(version + "\n")
     (workspace / "HoerbuchkloepplerCore").mkdir()
-    for tool in ("mktemp", "shasum", "curl", "unzip", "hdiutil", "pkgutil", "swift", "xcodebuild", "sign-bundle.sh"):
+    for tool in ("mktemp", "uname", "lipo", "shasum", "curl", "unzip", "hdiutil", "pkgutil", "swift", "xcodebuild", "sign-bundle.sh"):
         path = (workspace if tool == "sign-bundle.sh" else wrappers) / tool
         path.write_text(WRAPPER)
         path.chmod(0o755)
@@ -149,12 +157,16 @@ def run_case(root, name, helper_dir, *, arguments=(), failure=None, cached=True,
     old_app.write_text("previous-app")
     log, state_file = case / "calls.jsonl", case / "state.json"
     source = (REPO / "build.sh").read_text()
-    hashes = dict(re.findall(r'(FFMPEG_ARCHIVE|FFMPEG_BINARY|MEDIAINFO_ARCHIVE|MEDIAINFO_BINARY)_SHA256="([a-f0-9]+)"', source))
+    ffmpeg_config = re.search(rf"^\s+{architecture}\)\n(.*?)^\s+;;$", source, re.MULTILINE | re.DOTALL)
+    assert ffmpeg_config is not None, architecture
+    hashes = dict(re.findall(r'(FFMPEG_ARCHIVE|FFMPEG_BINARY)_SHA256="([a-f0-9]+)"', ffmpeg_config[1]))
+    hashes.update(re.findall(r'(MEDIAINFO_ARCHIVE|MEDIAINFO_BINARY)_SHA256="([a-f0-9]+)"', source))
     assert len(hashes) == 4
     env = dict(os.environ, PATH=str(wrappers) + os.pathsep + os.environ["PATH"], TMPDIR=str(temporary),
                HK_BUILD_HELPER_DIR=helper_dir,
                HK_BUILD_LOG=str(log), HK_BUILD_STATE=str(state_file), HK_BUILD_HASHES=json.dumps(hashes),
-               HK_BUILD_WRAPPER=str(wrappers / "shasum"), HK_BUILD_FAIL=failure or "")
+               HK_BUILD_WRAPPER=str(wrappers / "shasum"), HK_BUILD_FAIL=failure or "",
+               HK_BUILD_ARCH=architecture)
     result = subprocess.run(["bash", str(workspace / "build.sh"), *arguments],
                             env=env, capture_output=True, text=True, timeout=30)
     calls = [json.loads(line) for line in log.read_text().splitlines()] if log.exists() else []
@@ -177,6 +189,14 @@ def run_case(root, name, helper_dir, *, arguments=(), failure=None, cached=True,
         assert ("sign-bundle.sh" in invoked) == (not deps_only and not cli_only), name
         assert old_app.read_text() == ("previous-app" if deps_only or cli_only else "new-app"), name
         assert invoked.count("curl") == (2 if cached is not True or "--force-deps" in arguments else 0), name
+        if "curl" in invoked:
+            ffmpeg_download = next(call for call in calls if call["tool"] == "curl")
+            provider = {
+                "arm64": "https://ffmpeg.martin-riedl.de/download/macos/arm64/",
+                "x86_64": "https://evermeet.cx/ffmpeg/",
+            }[architecture]
+            assert any(arg.startswith(provider) for arg in ffmpeg_download["args"]), name
+            assert invoked.count("lipo") == 1, name
         if not deps_only and not cli_only:
             assert invoked.index("swift") < invoked.index("xcodebuild") < invoked.index("sign-bundle.sh"), name
             assert "App gebaut:" in result.stdout
@@ -214,7 +234,8 @@ for descriptor in range(3, 256):
                                        ("corrupt_cache", ("--deps-only",), "corrupt"),
                                        ("nonexecutable_cache", ("--deps-only",), "nonexecutable")]:
             run_case(root, name, helper_dir, arguments=arguments, cached=cached)
-        for failure in ("curl:ffmpeg.zip", "unzip", "missing_ffmpeg", "checksum:FFMPEG_ARCHIVE", "checksum:FFMPEG_BINARY",
+        run_case(root, "intel_deps", helper_dir, arguments=("--deps-only",), cached=False, architecture="x86_64")
+        for failure in ("curl:ffmpeg.zip", "unzip", "missing_ffmpeg", "checksum:FFMPEG_ARCHIVE", "checksum:FFMPEG_BINARY", "lipo",
                         "curl:mediainfo.dmg", "checksum:MEDIAINFO_ARCHIVE", "attach", "attach_partial", "missing_pkg", "pkgutil",
                         "detach", "detach_lies", "info", "info_detached", "missing_mediainfo", "checksum:MEDIAINFO_BINARY",
                         "runtime:ffmpeg", "runtime:mediainfo", "empty_runtime:ffmpeg", "empty_runtime:mediainfo"):
