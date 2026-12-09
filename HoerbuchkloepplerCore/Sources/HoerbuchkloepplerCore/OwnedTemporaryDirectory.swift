@@ -282,31 +282,38 @@ enum OwnedTemporaryDirectory {
             guard isTempName || isCleanupName,
                 let resourceValues = try? url.resourceValues(forKeys: [.creationDateKey]),
                 let creationDate = resourceValues.creationDate,
-                creationDate < oneDayAgo,
-                let identity = FileSystemEntry.identity(at: url, followSymlink: false),
-                identity.mode & mode_t(S_IFMT) == mode_t(S_IFDIR),
-                let owner = ownerPID(url),
-                !isCleanupName || cleanupOwner == owner
+                creationDate < oneDayAgo
             else { continue }
-            // Nur ESRCH beweist, dass der markierte Besitzer nicht mehr lebt.
-            guard Darwin.kill(owner, 0) != 0, errno == ESRCH else { continue }
-            let contents: Contents
-            switch FileSystemEntry.snapshot(
-                of: url.appendingPathComponent(CleanupEntryRecord.markerName))
-            {
-            case .existing:
-                // Ausgabe-Quarantänen dürfen auch nach einem Absturz nur ihren
-                // aufgezeichneten Eintrag verlieren. Fremde Recovery-Daten
-                // und unlesbare Besitznachweise bleiben erhalten.
-                guard let record = CleanupEntryRecord.read(in: url) else { continue }
-                contents = .recordedOutput(record)
-            case .missing:
-                // Ältere .HB_Cleanup_-Namen wurden auch für Ausgaben verwendet.
-                // Ohne Datensatz darf ein unklarer Rest nicht rekursiv weg.
-                contents = isCleanupName ? .legacyScratch : .scratch
-            case .inaccessible:
-                continue
-            }
+            let descriptor = FileSystemEntry.openDirectory(url)
+            guard descriptor >= 0 else { continue }
+            let candidate: (identity: FileSystemIdentity, owner: pid_t, contents: Contents)? = {
+                defer { _ = Darwin.close(descriptor) }
+                guard let identity = FileSystemEntry.identity(of: descriptor),
+                    identity.mode & mode_t(S_IFMT) == mode_t(S_IFDIR),
+                    let owner = ownerPID(descriptor: descriptor),
+                    !isCleanupName || cleanupOwner == owner
+                else { return nil }
+                // Nur ESRCH beweist, dass der markierte Besitzer nicht mehr lebt.
+                guard Darwin.kill(owner, 0) != 0, errno == ESRCH else { return nil }
+                let contents: Contents
+                if FileSystemEntry.identity(of: CleanupEntryRecord.markerName, in: descriptor) != nil {
+                    // Ausgabe-Quarantänen dürfen auch nach einem Absturz nur ihren
+                    // aufgezeichneten Eintrag verlieren. Fremde Recovery-Daten
+                    // und unlesbare Besitznachweise bleiben erhalten.
+                    guard let record = CleanupEntryRecord.read(descriptor: descriptor) else {
+                        return nil
+                    }
+                    contents = .recordedOutput(record)
+                } else if errno == ENOENT {
+                    // Ältere .HB_Cleanup_-Namen wurden auch für Ausgaben verwendet.
+                    // Ohne Datensatz darf ein unklarer Rest nicht rekursiv weg.
+                    contents = isCleanupName ? .legacyScratch : .scratch
+                } else {
+                    return nil
+                }
+                return (identity, owner, contents)
+            }()
+            guard let (identity, owner, contents) = candidate else { continue }
             remove(
                 url,
                 expectedIdentity: identity,

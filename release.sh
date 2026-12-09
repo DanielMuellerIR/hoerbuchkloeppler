@@ -33,6 +33,10 @@ set -euo pipefail
 
 INSTALL_TOOL=""
 if [ "${1:-}" = --workspace-locked ]; then
+  if [ "$#" -lt 2 ] || [ -z "${2:-}" ]; then
+    echo "Ungültige interne Option: --workspace-locked" >&2
+    exit 64
+  fi
   INSTALL_TOOL="$2"
   shift 2
 fi
@@ -60,9 +64,11 @@ if [ -z "$INSTALL_TOOL" ]; then
   hoerbuchkloeppler_require_notary_profile
   hoerbuchkloeppler_run_workspace ./release.sh "$@"
 fi
-# build.sh leert build/ bei jedem App-Build. Fertige Images liegen in dist/.
+# build.sh leert build/ bei jedem App-Build. Fertige Images liegen in dist/
+# und tragen die Zielarchitektur im Namen (passend zum gebündelten FFmpeg).
 DIST="dist"
-DMG="$DIST/${APP_NAME}-${VERSION}.dmg"
+ARCH="$(uname -m)"
+DMG="$DIST/${APP_NAME}-${VERSION}-${ARCH}.dmg"
 # Unfertige Zwischenstände tragen eigene Namen; der endgültige DMG-Pfad
 # entsteht erst nach bestandener Signatur-/Notary-/Gatekeeper-Prüfung durch
 # atomares Umbenennen. So bleibt ein früheres gutes DMG bei einem Fehlversuch

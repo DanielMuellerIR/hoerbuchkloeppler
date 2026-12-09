@@ -11,11 +11,14 @@ enum LockedChild {
         guard let executable = arguments.first else { throw InstallError.invalidArguments }
         let queue = DispatchQueue(label: "de.hoerbuchkloeppler.install.signals")
         let target = SignalTarget()
-        let signals = [SIGINT, SIGTERM, SIGHUP, SIGQUIT]
+        let candidateSignals = [SIGINT, SIGTERM, SIGHUP, SIGQUIT]
         var sources: [DispatchSourceSignal] = []
         defer { sources.forEach { $0.cancel() } }
         let child = try queue.sync {
-            for signal in signals {
+            // Bereits ignorierte Signale (z. B. SIGHUP unter nohup) bleiben
+            // im Helfer und im Kindprozess ignoriert.
+            let activeSignals = try candidateSignals.filter { !(try isIgnored($0)) }
+            for signal in activeSignals {
                 let source = DispatchSource.makeSignalSource(signal: signal, queue: queue)
                 source.setEventHandler {
                     if let pid = target.pid { _ = kill(-pid, signal) }
@@ -24,7 +27,7 @@ enum LockedChild {
                 source.resume()
                 sources.append(source)
             }
-            let pid = try spawn(executable: executable, arguments: arguments, resetSignals: signals)
+            let pid = try spawn(executable: executable, arguments: arguments, resetSignals: activeSignals)
             target.pid = pid
             return pid
         }
@@ -45,17 +48,30 @@ enum LockedChild {
         return info.si_code == CLD_EXITED ? info.si_status : 128 + info.si_status
     }
 
+    private static func isIgnored(_ signal: Int32) throws -> Bool {
+        var previous = sigaction()
+        guard sigaction(signal, nil, &previous) == 0 else {
+            throw InstallError.posix("sigaction", errno)
+        }
+        guard (previous.sa_flags & SA_SIGINFO) == 0 else { return false }
+        return unsafeBitCast(previous.__sigaction_u.__sa_handler, to: UnsafeRawPointer?.self)
+            == unsafeBitCast(SIG_IGN, to: UnsafeRawPointer?.self)
+    }
+
     private static func spawn(executable: String, arguments: [String], resetSignals: [Int32]) throws -> pid_t {
         var attributes: posix_spawnattr_t?
         try check(posix_spawnattr_init(&attributes), operation: "posix_spawnattr_init")
         defer { posix_spawnattr_destroy(&attributes) }
-        var signalSet = sigset_t()
-        sigemptyset(&signalSet)
-        for signal in resetSignals { sigaddset(&signalSet, signal) }
-        try check(posix_spawnattr_setsigdefault(&attributes, &signalSet), operation: "posix_spawnattr_setsigdefault")
+        var flags = Int16(POSIX_SPAWN_SETPGROUP)
+        if !resetSignals.isEmpty {
+            var signalSet = sigset_t()
+            sigemptyset(&signalSet)
+            for signal in resetSignals { sigaddset(&signalSet, signal) }
+            try check(posix_spawnattr_setsigdefault(&attributes, &signalSet), operation: "posix_spawnattr_setsigdefault")
+            flags |= Int16(POSIX_SPAWN_SETSIGDEF)
+        }
         try check(posix_spawnattr_setpgroup(&attributes, 0), operation: "posix_spawnattr_setpgroup")
-        try check(posix_spawnattr_setflags(&attributes, Int16(POSIX_SPAWN_SETPGROUP | POSIX_SPAWN_SETSIGDEF)),
-                  operation: "posix_spawnattr_setflags")
+        try check(posix_spawnattr_setflags(&attributes, flags), operation: "posix_spawnattr_setflags")
 
         var argv = arguments.map { strdup($0) }
         defer { argv.forEach { free($0) } }

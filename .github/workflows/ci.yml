@@ -10,8 +10,12 @@ permissions:
 
 jobs:
   verify:
-    # Prüft den Intel-Build einschließlich des dafür gebündelten FFmpeg.
-    runs-on: macos-26-intel
+    # Prüft sowohl Apple Silicon (FFmpeg 9.1) als auch Intel (FFmpeg 8.1.2).
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-26-intel]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v6

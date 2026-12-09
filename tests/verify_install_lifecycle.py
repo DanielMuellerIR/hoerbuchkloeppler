@@ -76,6 +76,10 @@ elif name == "sign-bundle.sh" or name == "git":
     pass
 elif name == "xcrun":
     if args[:2] == ["notarytool", "submit"]:
+        if race == "terminate_notarize":
+            import time
+            Path(os.environ["HK_INSTALL_READY"]).write_text(str(Path(args[2]).parent))
+            time.sleep(8)
         print("status: Accepted (kontrolliertes Fixture)")
     if args[:2] == ["stapler", "validate"] and os.environ.get("HK_INSTALL_FAIL") == "stapler:" + step:
         sys.exit(27)
@@ -216,7 +220,10 @@ def run_case(root, executable, name, *, existing=True, arguments=(), failure=Non
         else:
             write_app(destination, executable, "1.0")
     log = case / "calls.jsonl"
+    temporary = case / "temporary"
+    temporary.mkdir()
     env = dict(os.environ, PATH=str(wrappers) + os.pathsep + os.environ["PATH"],
+               TMPDIR=str(temporary),
                LC_ALL="de_DE.UTF-8", LC_TIME="de_DE.UTF-8",
                HOERBUCHKLOEPPLER_INSTALL_DEST=str(destination),
                HOERBUCHKLOEPPLER_SIGN_IDENTITY="Controlled Fixture Identity",
@@ -247,11 +254,11 @@ def run_case(root, executable, name, *, existing=True, arguments=(), failure=Non
             start_new_session=True,
         ) as installer:
             try:
-                if race == "terminate_installation":
+                if race in ("terminate_installation", "terminate_notarize"):
                     deadline = time.monotonic() + 30
                     while not (case / "ready").exists() and installer.poll() is None and time.monotonic() < deadline:
                         time.sleep(0.02)
-                    assert (case / "ready").exists(), "Zielprüfung wurde nicht erreicht"
+                    assert (case / "ready").exists(), "Abbruchpunkt wurde nicht erreicht"
                     installer.terminate()
                 stdout, stderr = installer.communicate(timeout=90)
             except subprocess.TimeoutExpired as timeout:
@@ -312,7 +319,15 @@ def main():
             print("PASS: ungeeignetes Ziel", kind, "vor Build zurückgewiesen und erhalten")
         result, calls, version, _ = run_case(root, executable, "unknown_option", arguments=["--unknown-fixture-option"])
         assert result.returncode == 64 and version == "1.0" and not calls
-        print("PASS: unbekannte Option endet vor Build mit Usage-Fehler")
+        for bad_name, bad_args in [
+            ("bad_workspace_locked_missing", ["--workspace-locked"]),
+            ("bad_workspace_locked_empty", ["--workspace-locked", ""]),
+            ("bad_initial_target_missing", ["--workspace-locked", "/bin/true", "--initial-target", "/tmp/a"]),
+            ("bad_install_target_empty", ["--install-target", "/bin/true", ""]),
+        ]:
+            result, calls, version, _ = run_case(root, executable, bad_name, arguments=bad_args)
+            assert result.returncode == 64 and version == "1.0" and not calls, (bad_name, result.returncode, result.stderr)
+        print("PASS: unbekannte und unvollständige interne Optionen enden vor Build mit Exit 64")
         for race, existing, expected in [
             ("helper_build_destination", True, "foreign"),
             ("helper_build_destination", False, "foreign"),
@@ -370,6 +385,12 @@ def main():
         assert result.returncode == 143 and version == "1.0", (version, result.stdout, result.stderr)
         assert "zurückgerollt" in result.stderr, result.stderr
         print("PASS: SIGTERM an den Elternprozess erreicht die Installations-Shell und der Rückzug endet vor der Freigabe")
+        result, _, version, _ = run_case(root, executable, "terminate_notarize",
+                                         arguments=["--no-install"], race="terminate_notarize")
+        notarize_temp = Path((root / "terminate_notarize/ready").read_text().strip())
+        assert result.returncode == 143 and version == "1.0", (version, result.stdout, result.stderr)
+        assert not notarize_temp.exists(), f"Notarisierungs-Tempdir blieb übrig: {notarize_temp}"
+        print("PASS: SIGTERM während notarize_app wartet auf das Subshell-Cleanup vor Freigabe")
 
         for name, arguments in [("no_install", ["--no-install"]), ("no_notarize", ["--no-notarize"])]:
             result, calls, version, alive = run_case(root, executable, name, arguments=arguments, processes=True)

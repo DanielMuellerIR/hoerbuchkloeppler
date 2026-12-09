@@ -449,6 +449,8 @@ struct ContentView: View {
     }
 
     private var cliHandoffHelp: String {
+        if session.isConverting { return "Nicht verfügbar, während eine Konvertierung läuft." }
+        if session.isImporting { return "Nicht verfügbar, während ein Import läuft." }
         if coverDrop.isPending { return "Cover wird geladen …" }
         if session.cliFolderIfRepresentable == nil {
             return "Nur verfügbar, wenn die aktuelle Liste vollständig aus einem einzelnen Ordner-Import stammt."

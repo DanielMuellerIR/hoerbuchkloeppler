@@ -278,23 +278,31 @@ enum OutputCleanup {
             guard parts.count == 2,
                 let owner = pid_t(parts[0]),
                 owner > 0,
-                UUID(uuidString: String(parts[1])) != nil,
-                let identity = FileSystemEntry.identity(at: url, followSymlink: false),
-                identity.mode & mode_t(S_IFMT) == mode_t(S_IFDIR),
-                OwnedTemporaryDirectory.ownerPID(url) == owner
+                UUID(uuidString: String(parts[1])) != nil
             else { continue }
-            guard Darwin.kill(owner, 0) != 0, errno == ESRCH else { continue }
-            guard let entryRecord = CleanupEntryRecord.read(in: url),
-                CleanupEntryRecord.matchesRecordedEntry(
-                    entryRecord,
-                    in: url
-                )
-            else {
-                log(
-                    "Cleanup-Rest enthält keinen eindeutig eigenen Eintrag und bleibt liegen: \(url.path)"
-                )
-                continue
-            }
+            let descriptor = FileSystemEntry.openDirectory(url)
+            guard descriptor >= 0 else { continue }
+            let inspection: (identity: FileSystemIdentity, record: CleanupEntryRecord)? = {
+                defer { _ = Darwin.close(descriptor) }
+                guard let identity = FileSystemEntry.identity(of: descriptor),
+                    identity.mode & mode_t(S_IFMT) == mode_t(S_IFDIR),
+                    OwnedTemporaryDirectory.ownerPID(descriptor: descriptor) == owner
+                else { return nil }
+                guard Darwin.kill(owner, 0) != 0, errno == ESRCH else { return nil }
+                guard let entryRecord = CleanupEntryRecord.read(descriptor: descriptor),
+                    CleanupEntryRecord.matchesRecordedEntry(
+                        entryRecord,
+                        directoryDescriptor: descriptor
+                    )
+                else {
+                    log(
+                        "Cleanup-Rest enthält keinen eindeutig eigenen Eintrag und bleibt liegen: \(url.path)"
+                    )
+                    return nil
+                }
+                return (identity, entryRecord)
+            }()
+            guard let (identity, entryRecord) = inspection else { continue }
             OwnedTemporaryDirectory.remove(
                 url,
                 expectedIdentity: identity,

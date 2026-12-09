@@ -80,7 +80,7 @@ public struct AudiobookProject: Codable, Sendable {
     }
 
     public func write(to url: URL) throws {
-        try validate(at: url)
+        try validate()
         if !coverSuppressed, let coverData, CoverArtwork.thumbnail(from: coverData, maximumDimension: 2_000) == nil {
             throw ProjectError.invalid("Coverdaten im Projekt enthalten kein lesbares Bild.")
         }
@@ -102,11 +102,11 @@ public struct AudiobookProject: Codable, Sendable {
             }
         }
         let project = try JSONDecoder().decode(Self.self, from: data)
-        try project.validate(at: url)
+        try project.validate()
         return project
     }
 
-    private func validate(at url: URL) throws {
+    private func validate() throws {
         guard formatVersion == Self.currentVersion else {
             throw ProjectError.invalid("Projektversion \(formatVersion) wird nicht unterstützt.")
         }
@@ -122,15 +122,14 @@ public struct AudiobookProject: Codable, Sendable {
         // rundet auf den ersten unzulässigen Wert auf.
         let exclusiveLimit = Double(Int64.max)
         let invalidTime = ProjectError.invalid("Kapitelzeiten oder Gesamtdauer des Projekts sind ungültig.")
-        let sourceURLs = Dictionary(uniqueKeysWithValues: sources.map { ($0.id, $0.location.resolve(from: url)) })
+        let placeholderURL = URL(fileURLWithPath: "/")
         var duration: Double = 0
         let files = try sections.map { section in
             duration += section.duration
-            guard let source = sourceURLs[section.sourceID],
-                  section.start.isFinite, section.start >= 0, section.duration > 0,
+            guard section.start.isFinite, section.start >= 0, section.duration > 0,
                   (section.start + section.duration) * 600 < exclusiveLimit,
                   duration * 1_000 < exclusiveLimit else { throw invalidTime }
-            return AudioFile(url: source, startTime: section.start, duration: section.duration, chapterTitle: section.title)
+            return AudioFile(url: placeholderURL, startTime: section.start, duration: section.duration, chapterTitle: section.title)
         }
         let groups = ConversionPlanner.splitAudioFilesIfNeeded(files, maxDurationHours: settings.normalized().maxDurationHours)
         do {

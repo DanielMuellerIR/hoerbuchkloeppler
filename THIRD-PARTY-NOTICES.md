@@ -13,47 +13,51 @@ Hörbuchklöppler selbst steht unter der MIT-Lizenz, © 2026 Daniel Müller
 (siehe `LICENSE`). Das App-Icon ist eine Eigenarbeit dieses Projekts und fällt
 unter dieselbe Lizenz.
 
-Stand: 2026-07-19.
+Stand: 2026-12-09.
 
 ## Übersicht
 
 | Komponente | Verwendung | Bezug | Lizenz |
 |---|---|---|---|
-| ffmpeg (evermeet.cx-Build, „tessus“) | Audio-Slicing, Encoding, Muxing (separater Subprozess) | von `build.sh` beim Bauen geladen; von der lokal gebauten App gebündelt | **GPL-3.0** (Build mit `--enable-gpl --enable-version3`) |
+| ffmpeg (`arm64`: Martin-Riedl-Build; `x86_64`: evermeet.cx-Build, „tessus“) | Audio-Slicing, Encoding, Muxing (separater Subprozess) | von `build.sh` passend zur Build-Architektur geladen; von der lokal gebauten App gebündelt | **GPL-3.0** (beide Builds mit `--enable-gpl --enable-version3`) |
 | MediaInfo CLI | Metadaten-/Bitraten-Auslesen (separater Subprozess) | von `build.sh` beim Bauen geladen; von der lokal gebauten App gebündelt | BSD-2-Clause |
 | swift-argument-parser | CLI-Parsing (nur `kloeppler`, statisch gelinkt) | von SwiftPM beim Bauen geladen | Apache-2.0 mit Runtime Library Exception |
 | Hörprobe (LibriVox-Aufnahme) | A/B-Klangbeispiel als Release-Asset | GitHub-Release-Asset, nicht im Repo | Public Domain |
 
-Versionsstand beim Verfassen: ffmpeg 8.1.2-tessus, MediaInfo CLI 26.05,
+Versionsstand beim Verfassen: ffmpeg 9.1 (Apple Silicon / `arm64`, Martin Riedl)
+bzw. ffmpeg 8.1.2-tessus (Intel / `x86_64`, evermeet.cx), MediaInfo CLI 26.05,
 swift-argument-parser ≥ 1.3.0 (SwiftPM löst die konkrete Version auf).
-`build.sh` lädt jeweils den aktuellen Upstream-Stand; die tatsächlich
-gebündelten Versionen können daher neuer sein (`ffmpeg -version` bzw.
-`mediainfo --Version` im gebauten Bundle zeigt sie an).
+`build.sh` prüft jeweils fest gepinnte SHA-256-Prüfsummen; die tatsächlich
+gebündelten Versionen im fertigen Bundle zeigen `ffmpeg -version` bzw.
+`mediainfo --Version` an.
 
 ---
 
 ## ffmpeg
 
-- **Lizenz des Binaries: GPL-3.0.** FFmpeg selbst ist LGPL-2.1-or-later; der von
-  `build.sh` geladene evermeet.cx-Build ist jedoch mit `--enable-gpl` (GPL-
-  Komponenten wie x264, x265, xvid, vid.stab, librubberband) **und**
-  `--enable-version3` (Anhebung auf Version 3, u. a. wegen Apache-2.0-
-  lizenzierter AMR-Bibliotheken) konfiguriert. Damit gilt für das
-  Gesamt-Binary die **GNU General Public License v3**.
-- **Quelle Binary:** https://evermeet.cx/ffmpeg/
+- **Lizenz der Binaries: GPL-3.0.** FFmpeg selbst ist LGPL-2.1-or-later; beide von
+  `build.sh` geladenen Builds (Apple Silicon `arm64` von Martin Riedl und Intel
+  `x86_64` von evermeet.cx) sind jedoch mit `--enable-gpl` (GPL-Komponenten wie
+  x264, x265, xvid, vid.stab, librubberband) **und** `--enable-version3`
+  (Anhebung auf Version 3, u. a. wegen Apache-2.0-lizenzierter Bibliotheken)
+  konfiguriert. Damit gilt für das Gesamt-Binary beider Architekturen die
+  **GNU General Public License v3**.
+- **Quellen Binary:**
+  - Apple Silicon (`arm64`): https://ffmpeg.martin-riedl.de/ (FFmpeg 9.1)
+  - Intel (`x86_64`): https://evermeet.cx/ffmpeg/ (FFmpeg 8.1.2)
 - **Quellcode:** https://ffmpeg.org/download.html (FFmpeg) sowie die jeweiligen
-  Upstreams der einkompilierten Bibliotheken. evermeet.cx bietet selbst
-  **keine** Corresponding-Source-Pakete der Builds an.
+  Upstreams der einkompilierten Bibliotheken. Weder Martin Riedl noch evermeet.cx
+  garantieren vollständige Corresponding-Source-Pakete passend zu jedem Binary.
 - **Nutzung durch Hörbuchklöppler:** ausschließlich als separater, unveränderter
   Subprozess (`Process()`), keine Verlinkung gegen FFmpeg-Bibliotheken. Der
   eigene Code bleibt dadurch MIT-lizenziert (bloße Aggregation).
 - **Konsequenz für die Verteilung:** Wer die **gebaute App weitergibt**, verteilt
   damit das GPL-3.0-Binary und übernimmt die GPL-Pflichten (Lizenztext beilegen,
-  Corresponding Source bereitstellen oder schriftlich anbieten). Da evermeet.cx
-  keine Corresponding-Source-Pakete liefert, ist das praktisch kaum sauber
-  erfüllbar — **deshalb veröffentlicht dieses Projekt keine gebauten Binaries**,
-  sondern nur den Quellcode; jeder baut lokal (`./build.sh`). Der vollständige
-  GPL-3.0-Text liegt unter [`licenses/GPL-3.0.txt`](licenses/GPL-3.0.txt) bei.
+  Corresponding Source bereitstellen oder schriftlich anbieten). Da entsprechende
+  Corresponding-Source-Pakete der Fremd-Builds nicht mitgeliefert werden, ist das
+  praktisch kaum sauber erfüllbar — **deshalb veröffentlicht dieses Projekt keine
+  gebauten Binaries**, sondern nur den Quellcode; jeder baut lokal (`./build.sh`).
+  Der vollständige GPL-3.0-Text liegt unter [`licenses/GPL-3.0.txt`](licenses/GPL-3.0.txt) bei.
 - **Laufzeit-Fallback:** Fehlt das gebündelte Binary, nutzt die App ein vom
   Nutzer installiertes ffmpeg aus `$PATH`/Homebrew/MacPorts; dabei findet keine
   Verteilung durch dieses Projekt statt.

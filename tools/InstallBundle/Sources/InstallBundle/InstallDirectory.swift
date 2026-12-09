@@ -29,6 +29,7 @@ enum InstallError: LocalizedError {
     case changed(String)
     case occupied(String)
     case concurrentInstallation(String)
+    case concurrentWorkspace(String)
     case previousBundleMissing
     case directoryContents
     case cleanup(String, any Error)
@@ -41,6 +42,7 @@ enum InstallError: LocalizedError {
         case .changed(let entry): "Installationsziel oder Installationseintrag wurde inzwischen verändert: \(entry)"
         case .occupied(let entry): "Installationspfad ist bereits belegt: \(entry)"
         case .concurrentInstallation(let destination): "Eine Installation für \(destination) läuft bereits."
+        case .concurrentWorkspace(let workspace): "Ein Build-, Installations- oder Release-Lauf für \(workspace) läuft bereits."
         case .previousBundleMissing: "Das vorige Bundle ist an keinem Rückzugspfad eindeutig auffindbar."
         case .directoryContents: "Verzeichnisinhalt konnte nicht sicher gelesen oder entfernt werden."
         case .cleanup(let name, let error): "\(name): \(error.localizedDescription)"
@@ -78,9 +80,17 @@ final class InstallDirectory {
     }
 
     func withInstallationLock<Result>(for path: String, _ operation: () throws -> Result) throws -> Result {
+        try withExclusiveLock(for: path, conflict: .concurrentInstallation(path), operation)
+    }
+
+    func withWorkspaceLock<Result>(for path: String, _ operation: () throws -> Result) throws -> Result {
+        try withExclusiveLock(for: path, conflict: .concurrentWorkspace(path), operation)
+    }
+
+    private func withExclusiveLock<Result>(for path: String, conflict: InstallError, _ operation: () throws -> Result) throws -> Result {
         if flock(descriptor, LOCK_EX | LOCK_NB) != 0 {
             let code = errno
-            if code == EWOULDBLOCK { throw InstallError.concurrentInstallation(path) }
+            if code == EWOULDBLOCK { throw conflict }
             throw InstallError.posix(path, code)
         }
         defer { flock(descriptor, LOCK_UN) }

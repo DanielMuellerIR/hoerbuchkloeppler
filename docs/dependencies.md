@@ -14,10 +14,13 @@
 - Statische macOS-Binaries. **Nicht im Repo getrackt** — sie werden vom
   Build-Skript vom jeweiligen Anbieter in `Resources/bin/` geladen. Grund: `ffmpeg`
   ist GPL und die Binaries würden das Repo aufblähen.
-- `build.sh` wählt FFmpeg passend zur Build-Architektur. Apple-Silicon-Builds
-  enthalten [FFmpeg 9.1 von Martin Riedl](https://ffmpeg.martin-riedl.de/) für
-  `arm64`, Intel-Builds [FFmpeg 8.1.2 von evermeet](https://evermeet.cx/ffmpeg/)
-  für `x86_64`. Beide bieten `aac_at` mit CVBR. MediaInfo 26.05 ist universal.
+- `build.sh` wählt FFmpeg passend zur Build-Architektur und baut auch die
+  Release-App gezielt für diese Architektur (`ARCHS="$FFMPEG_ARCH"
+  ONLY_ACTIVE_ARCH=YES`); `release.sh` kennzeichnet das DMG entsprechend als
+  `Hörbuchklöppler-<version>-<arch>.dmg`. Apple-Silicon-Builds enthalten
+  [FFmpeg 9.1 von Martin Riedl](https://ffmpeg.martin-riedl.de/) für `arm64`,
+  Intel-Builds [FFmpeg 8.1.2 von evermeet](https://evermeet.cx/ffmpeg/) für
+  `x86_64`. Beide bieten `aac_at` mit CVBR. MediaInfo 26.05 ist universal.
 - Vor dem Einbau prüft `build.sh` die SHA-256-Prüfsummen von Archiv und
   entpacktem Programm sowie die Architektur von FFmpeg. Bei einem Upgrade
   Version, URL und beide Prüfsummen gemeinsam aktualisieren und einen realen

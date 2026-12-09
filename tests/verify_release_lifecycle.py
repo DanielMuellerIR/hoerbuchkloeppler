@@ -2,6 +2,7 @@
 
 import json
 import os
+import platform
 import shutil
 import subprocess
 import tempfile
@@ -125,7 +126,7 @@ def run_case(root, name, helper_dir, failure=None, arguments=("--no-finder-layou
         path.chmod(0o755)
     dist = workspace / "dist"
     dist.mkdir()
-    final = dist / "Hörbuchklöppler-1.2.3.dmg"
+    final = dist / f"Hörbuchklöppler-1.2.3-{platform.machine()}.dmg"
     final.write_bytes(b"previous-good-image")
     log = case / "calls.jsonl"
     state_file = case / "state.json"
@@ -155,7 +156,8 @@ def run_case(root, name, helper_dir, failure=None, arguments=("--no-finder-layou
         result = subprocess.run(command, env=env, capture_output=True, text=True, timeout=30)
     calls = [json.loads(line) for line in log.read_text().splitlines()] if log.exists() else []
     state = json.loads(state_file.read_text()) if state_file.exists() else {}
-    success = failure in (None, "detach_once") and version == "1.2.3" and "--publish" not in arguments
+    success = (failure in (None, "detach_once") and version == "1.2.3"
+               and "--publish" not in arguments and not (arguments and arguments[0] == "--workspace-locked"))
     assert (result.returncode == 0) == success, (name, result.stdout, result.stderr)
     assert ("RELEASE OK:" in result.stdout) == success, name
     assert final.read_bytes() == (b"verified-new-image" if success else b"previous-good-image"), name
@@ -197,8 +199,10 @@ def run_case(root, name, helper_dir, failure=None, arguments=("--no-finder-layou
         assert state_file.exists() and json.loads(state_file.read_text())["mount"] == prior_mount["mount"]
         assert final.read_bytes() == b"previous-good-image"
         print("PASS: Wiederholung nach erhaltenem Mount bewahrt dessen Image und Inhalt")
-    if version != "1.2.3" or "--publish" in arguments:
+    if version != "1.2.3" or "--publish" in arguments or (arguments and arguments[0] == "--workspace-locked"):
         assert not calls, (name, calls)
+        if "--publish" in arguments or (arguments and arguments[0] == "--workspace-locked"):
+            assert result.returncode == 64, (name, result.returncode, result.stderr)
     print("PASS:", name)
 
 
@@ -212,6 +216,8 @@ def main():
             run_case(root, failure or "success", helper_dir, failure)
         run_case(root, "invalid_version", helper_dir, version="../invalid")
         run_case(root, "no_publish", helper_dir, arguments=("--publish",))
+        run_case(root, "bad_workspace_locked_missing", helper_dir, arguments=("--workspace-locked",))
+        run_case(root, "bad_workspace_locked_empty", helper_dir, arguments=("--workspace-locked", ""))
 
 
 if __name__ == "__main__":

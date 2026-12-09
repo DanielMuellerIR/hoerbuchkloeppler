@@ -23,7 +23,7 @@ struct InstallBundleCommand {
     private static func run(_ arguments: [String]) throws -> Int32 {
         if arguments.count >= 4, arguments[0] == "run-workspace" {
             let workspace = try InstallDirectory(path: arguments[1])
-            return try workspace.withInstallationLock(for: arguments[1]) {
+            return try workspace.withWorkspaceLock(for: arguments[1]) {
                 try LockedChild.run(Array(arguments.dropFirst(2)))
             }
         }

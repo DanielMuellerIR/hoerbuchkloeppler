@@ -82,7 +82,7 @@ cd hoerbuchkloeppler
 notarisierte App in ein separat notarisiertes DMG für die eigenen Macs.
 
 ```bash
-./release.sh                     # dist/Hörbuchklöppler-<version>.dmg
+./release.sh                     # dist/Hörbuchklöppler-<version>-<arch>.dmg
 ./release.sh --no-finder-layout  # Finder-Fensterlayout überspringen
 ```
 

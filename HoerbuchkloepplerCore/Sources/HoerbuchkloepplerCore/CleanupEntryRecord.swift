@@ -46,6 +46,12 @@ extension CleanupEntryRecord {
         let directory = FileSystemEntry.openDirectory(cleanupDirectory)
         guard directory >= 0 else { return nil }
         defer { _ = Darwin.close(directory) }
+        return read(descriptor: directory)
+    }
+
+    static func read(
+        descriptor directory: Int32
+    ) -> CleanupEntryRecord? {
         let descriptor = markerName.withCString {
             Darwin.openat(directory, $0, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK)
         }
@@ -71,21 +77,6 @@ extension CleanupEntryRecord {
     }
 
     static func matchesRecordedEntry(
-        _ record: CleanupEntryRecord,
-        in cleanupDirectory: URL
-    ) -> Bool {
-        let entry = cleanupDirectory.appendingPathComponent(record.filename)
-        switch FileSystemEntry.snapshot(of: entry) {
-        case .missing:
-            return true
-        case .existing(let current):
-            return record.matches(current)
-        case .inaccessible:
-            return false
-        }
-    }
-
-    private static func matchesRecordedEntry(
         _ record: CleanupEntryRecord,
         directoryDescriptor: Int32
     ) -> Bool {

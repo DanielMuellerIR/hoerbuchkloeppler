@@ -53,9 +53,17 @@ INSTALL_TARGET=""
 
 case "${1:-}" in
   --workspace-locked)
+    if [ "$#" -lt 2 ] || [ -z "${2:-}" ]; then
+      echo "Ungültige interne Option: --workspace-locked" >&2
+      exit 64
+    fi
     INSTALL_TOOL="$2"
     shift 2
     if [ "${1:-}" = --initial-target ]; then
+      if [ "$#" -lt 4 ] || [ -z "${2:-}" ] || [ -z "${3:-}" ] || [ -z "${4:-}" ]; then
+        echo "Ungültige interne Option: --initial-target" >&2
+        exit 64
+      fi
       DEST="$2"
       INITIAL_PARENT="$3"
       INITIAL_DEST="$4"
@@ -63,6 +71,10 @@ case "${1:-}" in
     fi
     ;;
   --install-target)
+    if [ "$#" -lt 3 ] || [ -z "${2:-}" ] || [ -z "${3:-}" ]; then
+      echo "Ungültige interne Option: --install-target" >&2
+      exit 64
+    fi
     INSTALL_TOOL="$2"
     INSTALL_TARGET="$3"
     shift 3
@@ -140,6 +152,10 @@ if [ -z "$INSTALL_TOOL" ]; then
   fi
   hoerbuchkloeppler_run_workspace ./install.sh "$@"
 fi
+# Top-Level-Signal-Trap für den gesperrten Arbeitsbaum-Pfad: Bei SIGTERM/SIGINT
+# beendet sich die Shell erst, nachdem Subshells (build.sh, notarize_app) ihre
+# eigenen EXIT-Cleanups abgeschlossen haben.
+hoerbuchkloeppler_exit_on_signal
 
 verify_bundle() {
   local bundle="$1" label="$2" bin="$1/Contents/Resources/HoerbuchkloepplerCore_HoerbuchkloepplerCore.bundle/Contents/Resources/bin"

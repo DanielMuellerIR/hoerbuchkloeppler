@@ -25,6 +25,10 @@ MEDIAINFO_BINARY_SHA256="d070140e4d60b3f49aae1cab752d77dc3611aac451b6109b9d2b181
 
 WORKSPACE_LOCKED=0
 if [ "${1:-}" = --workspace-locked ]; then
+    if [ "$#" -lt 2 ] || [ -z "${2:-}" ]; then
+        echo "Ungültige interne Option: --workspace-locked" >&2
+        exit 64
+    fi
     WORKSPACE_LOCKED=1
     shift 2
 fi
@@ -194,10 +198,13 @@ build_app() {
     log "Baue App (xcodebuild, Release, macOS) — Version ${version} …"
     # Festes App-Scheme (nicht das Library-Scheme 'HoerbuchkloepplerCore' oder das
     # CLI-Scheme 'kloeppler') + macOS-Destination, sonst rät xcodebuild iOS-Simulatoren.
+    # Die gebündelte App wird passend zum geladenen FFmpeg für genau eine
+    # Architektur gebaut, damit kein Universal-Bundle ein Single-Arch-FFmpeg trägt.
     rm -rf build
     xcodebuild -project "Hörbuchklöppler.xcodeproj" -scheme "Hörbuchklöppler" \
         -destination 'platform=macOS' \
         -configuration Release -derivedDataPath build \
+        ARCHS="$FFMPEG_ARCH" ONLY_ACTIVE_ARCH=YES \
         MARKETING_VERSION="$version" \
         CODE_SIGNING_ALLOWED=NO build >/dev/null
     local app; app="$(find build/Build/Products -maxdepth 2 -name '*.app' -print -quit)"
@@ -214,6 +221,9 @@ build_app() {
 if [ "$WORKSPACE_LOCKED" -eq 0 ]; then
     hoerbuchkloeppler_run_workspace ./build.sh "$@"
 fi
+# Signal-Trap auf Top-Level: Bei SIGTERM/SIGINT wartet diese Shell erst auf
+# laufende Subshells (z. B. MediaInfo-DMG-Cleanup), bevor die Sperre fällt.
+hoerbuchkloeppler_exit_on_signal
 ensure_deps
 [[ "$DEPS_ONLY" == 1 ]] && { log "Fertig (nur Binaries)."; exit 0; }
 build_cli

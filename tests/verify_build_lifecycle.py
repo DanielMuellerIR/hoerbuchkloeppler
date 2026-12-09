@@ -4,9 +4,11 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 from cli_temp import install_helper_directory
@@ -77,6 +79,10 @@ elif name == "hdiutil":
             (mount / "fixture.pkg").write_text("controlled-package")
         state.update(active=True, mount=str(mount.resolve()))
         save()
+        if failure in ("terminate_mediainfo", "parallel_build"):
+            import time
+            Path(os.environ["HK_BUILD_READY"]).touch()
+            time.sleep(8)
         fail("attach_partial")
     elif args[0] == "info":
         if failure in ("info", "info_detached") and "mount" in state:
@@ -112,6 +118,7 @@ elif name == "swift":
 elif name == "xcodebuild":
     assert "SWIFT_TREAT_WARNINGS_AS_ERRORS=YES" not in args
     assert "MARKETING_VERSION=1.2.3" in args and "CODE_SIGNING_ALLOWED=NO" in args
+    assert f"ARCHS={os.environ['HK_BUILD_ARCH']}" in args and "ONLY_ACTIVE_ARCH=YES" in args, args
     assert args[args.index("-destination") + 1] == "platform=macOS"
     fail("xcodebuild")
     output = Path.cwd() / "build/Build/Products/Release"
@@ -166,7 +173,37 @@ def run_case(root, name, helper_dir, *, arguments=(), failure=None, cached=True,
                HK_BUILD_HELPER_DIR=helper_dir,
                HK_BUILD_LOG=str(log), HK_BUILD_STATE=str(state_file), HK_BUILD_HASHES=json.dumps(hashes),
                HK_BUILD_WRAPPER=str(wrappers / "shasum"), HK_BUILD_FAIL=failure or "",
-               HK_BUILD_ARCH=architecture)
+               HK_BUILD_READY=str(case / "ready"), HK_BUILD_ARCH=architecture)
+    if failure in ("terminate_mediainfo", "parallel_build"):
+        command = ["bash", str(workspace / "build.sh"), *arguments]
+        with subprocess.Popen(command, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                              text=True, start_new_session=True) as builder:
+            try:
+                deadline = time.monotonic() + 15
+                while builder.poll() is None and not (case / "ready").exists() and time.monotonic() < deadline:
+                    time.sleep(0.02)
+                assert (case / "ready").exists(), (name, "MediaInfo-DMG wurde nicht eingehängt")
+                if failure == "parallel_build":
+                    second_log = case / "calls-second.jsonl"
+                    second_env = dict(env, HK_BUILD_LOG=str(second_log), HK_BUILD_FAIL="")
+                    second = subprocess.run(command, env=second_env, capture_output=True, text=True, timeout=15)
+                    assert second.returncode != 0, (second.stdout, second.stderr)
+                    assert "Ein Build-, Installations- oder Release-Lauf" in second.stderr, second.stderr
+                    assert "läuft bereits" in second.stderr, second.stderr
+                    assert not second_log.exists(), second_log.read_text()
+                builder.terminate()
+                stdout, stderr = builder.communicate(timeout=15)
+            finally:
+                if builder.poll() is None:
+                    builder.kill()
+                    builder.wait(timeout=10)
+        result = subprocess.CompletedProcess(command, builder.returncode, stdout, stderr)
+        assert result.returncode == 143, (name, stdout, stderr)
+        state = json.loads(state_file.read_text()) if state_file.exists() else {}
+        assert not state.get("active", False) and state.get("detaches") == 1, (name, state)
+        assert not list(temporary.iterdir()), (name, list(temporary.iterdir()))
+        print("PASS:", name)
+        return
     result = subprocess.run(["bash", str(workspace / "build.sh"), *arguments],
                             env=env, capture_output=True, text=True, timeout=30)
     calls = [json.loads(line) for line in log.read_text().splitlines()] if log.exists() else []
@@ -178,7 +215,7 @@ def run_case(root, name, helper_dir, *, arguments=(), failure=None, cached=True,
     if preserved:
         assert "temporäre Daten bleiben erhalten" in result.stderr, (name, result.stderr)
     invoked = [call["tool"] for call in calls]
-    if "--help" in arguments or "--unknown" in arguments:
+    if "--help" in arguments or "--unknown" in arguments or (arguments and arguments[0] == "--workspace-locked"):
         assert not calls, name
         assert result.returncode == (0 if success else 64)
     elif success:
@@ -229,6 +266,23 @@ for descriptor in range(3, 256):
             timeout=10,
         )
         print("PASS: Build-Unterprozesse erben den Arbeitsbaum-Deskriptor nicht")
+        ready = root / "nohup-ready"
+        with subprocess.Popen(
+            [str(Path(helper_dir) / "install-bundle"), "run-workspace", str(root), sys.executable, "-c",
+             "import pathlib, signal, sys, time; "
+             "assert signal.getsignal(signal.SIGHUP) == signal.SIG_IGN; "
+             "pathlib.Path(sys.argv[1]).touch(); time.sleep(0.5)", str(ready)],
+            preexec_fn=lambda: signal.signal(signal.SIGHUP, signal.SIG_IGN),
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        ) as ignored:
+            deadline = time.monotonic() + 10
+            while ignored.poll() is None and not ready.exists() and time.monotonic() < deadline:
+                time.sleep(0.02)
+            assert ready.exists(), "Kindprozess unter ignoriertem SIGHUP nicht bereit"
+            ignored.send_signal(signal.SIGHUP)
+            out, err = ignored.communicate(timeout=10)
+            assert ignored.returncode == 0, (out, err)
+        print("PASS: LockedChild bewahrt ignoriertes SIGHUP (nohup)")
         for name, arguments, cached in [("full_cached", (), True), ("deps_only", ("--deps-only",), False),
                                        ("cli_only", ("--cli-only",), True), ("force_deps", ("--force-deps",), True),
                                        ("corrupt_cache", ("--deps-only",), "corrupt"),
@@ -242,6 +296,12 @@ for descriptor in range(3, 256):
             run_case(root, failure.replace(":", "_"), helper_dir, failure=failure, cached=False, success=False)
         for failure in ("swift", "xcodebuild", "missing_app", "sign"):
             run_case(root, failure, helper_dir, failure=failure, success=False)
+        run_case(root, "terminate_mediainfo", helper_dir, arguments=("--deps-only",),
+                 failure="terminate_mediainfo", cached=False, success=False)
+        run_case(root, "parallel_build", helper_dir, arguments=("--deps-only",),
+                 failure="parallel_build", cached=False, success=False)
+        run_case(root, "invalid_workspace_locked_missing", helper_dir, arguments=("--workspace-locked",), success=False)
+        run_case(root, "invalid_workspace_locked_empty", helper_dir, arguments=("--workspace-locked", ""), success=False)
         run_case(root, "invalid_version", helper_dir, version="../../invalid", success=False)
         run_case(root, "unknown_option", helper_dir, arguments=("--unknown",), success=False)
         run_case(root, "help", helper_dir, arguments=("--help",))

@@ -77,7 +77,7 @@ Use `build.sh` for ad-hoc signing.
 notarized app in a separately notarized DMG for use on your own Macs.
 
 ```bash
-./release.sh                     # dist/Hörbuchklöppler-<version>.dmg
+./release.sh                     # dist/Hörbuchklöppler-<version>-<arch>.dmg
 ./release.sh --no-finder-layout  # skip Finder window layout
 ```
 
