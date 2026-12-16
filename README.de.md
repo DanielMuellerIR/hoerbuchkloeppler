@@ -1,11 +1,14 @@
-[English](README.md) · [Deutsch](README.de.md)
+**🌐 Sprache / Language:** [English](README.md) · [Deutsch](README.de.md)
 
 # Hörbuchklöppler
 
 Hörbuchklöppler baut aus Audiodateien ein `.m4b`-Hörbuch mit Kapiteln, Cover
-und Metadaten. Die macOS-App und das Kommandozeilenprogramm `kloeppler`
-nutzen denselben Code für Import und Kodierung. Beide lesen MP3, M4A, WAV,
-FLAC und bestehende M4B-Dateien.
+und Metadaten.
+
+Die macOS-App und das Kommandozeilenprogramm `kloeppler` lesen MP3, M4A,
+M4B, MP4, WAV und FLAC. Beide übernehmen eingebettete Kapitel aus M4A,
+M4B und MP4. Der MP4-Index steht am Anfang der Ausgabedatei, damit Player
+schon während des Ladens auf die Kapitel zugreifen können.
 
 ## Audioqualität und Dateigröße
 
@@ -21,9 +24,8 @@ Stereo wählen.
 ## Kapitel bearbeiten und Projekt speichern
 
 Importiere einen Ordner oder zieh Audiodateien ins App-Fenster. Aus jeder
-Datei entsteht zunächst ein Kapitel. Die App übernimmt eingebettete Kapitel
-aus M4A-, M4B- und MP4-Dateien. Du kannst Titel ändern, Kapitel verschieben
-und eine Auswahl mit gemeinsamem Präfix nummerieren.
+Datei ohne Kapitelmarken entsteht ein Kapitel. Du kannst Titel ändern,
+Kapitel verschieben und eine Auswahl mit gemeinsamem Präfix nummerieren.
 
 Zum Teilen spielst du das Kapitel in der Liste ab und klickst an der
 gewünschten Stelle auf **Teilen**. **Zusammenführen** verbindet das
@@ -101,6 +103,7 @@ eine geordnete Liste von Audiodateien.
 
 ```bash
 kloeppler "/pfad/zu/kapiteln" --title "Mein Buch" --output "Mein Buch.m4b"
+kloeppler --file "Mein Buch.m4a" --inspect --max-duration 24
 kloeppler --project "Mein Buch.hkproject" --inspect --format json
 kloeppler --file 02.wav --file 01.wav --normalize-loudness --output "Mein Buch.m4b"
 ```
@@ -129,11 +132,12 @@ angenommenen SIGTERM.
 
 ## Kodiermodi
 
-Bei einer vollständigen Datei mit einer Tonspur kodiert die App in beiden
-Modi direkt, auch wenn du Kapitel umbenannt hast. Das spart temporären
-Speicher und vermeidet zusätzliche Pausen an den Kapitelgrenzen.
-Bei Schnitten, geänderter Reihenfolge, mehreren Quellen oder mehreren
-Ausgabeteilen gilt die gewählte Einstellung.
+Wenn du eine Datei mit einer Tonspur vollständig und in ursprünglicher
+Reihenfolge in eine M4B-Datei umwandelst, kodieren App und CLI den Ton in
+einem Durchgang. Du kannst dabei Kapitel umbenennen, teilen oder zusammenführen.
+So entfallen temporäre Audiodateien und zusätzliche Pausen an Kapitelgrenzen.
+Wenn du Ton entfernst, Kapitel umsortierst, mehrere Quellen kombinierst oder
+die Ausgabe aufteilst, gilt der gewählte Modus.
 
 - **Performance (Voreinstellung)** kodiert die Kapitel parallel und
   verbindet die AAC-Segmente ohne erneute Kodierung. Das braucht weniger
@@ -148,8 +152,11 @@ Bitrate. Die optionale Lautheitsanalyse braucht nur bei der Verarbeitung
 in Abschnitten temporäre WAV-Dateien.
 
 Bei Verdacht auf einen 32-Bit-Überlauf der AAC-Dauer stoppt der Import,
-damit kein gekürztes Hörbuch entsteht. Bei sehr langen Ausgaben warnt die
-App pro Datei. Mit `--max-duration` kannst du an Kapitelgrenzen teilen.
+damit kein gekürztes Hörbuch entsteht. Bei der Ausgabe warnen App und CLI,
+wenn ältere Player die Dauer einer Datei falsch lesen könnten. Die Grenze
+liegt bei rund 37,28 Stunden bei 32 kHz und 27,05 Stunden bei 44,1 kHz.
+Mit `--max-duration 24` teilst du das Buch an Kapitelgrenzen in Teile von
+bis zu 24 Stunden. Ist ein Kapitel länger, teile es zuerst in der App.
 [Details zur Kodierung](docs/encoding.md)
 
 ## Entwicklung und Lizenzen

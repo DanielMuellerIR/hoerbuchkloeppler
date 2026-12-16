@@ -1,11 +1,14 @@
-[English](README.md) · [Deutsch](README.de.md)
+**🌐 Sprache / Language:** [English](README.md) · [Deutsch](README.de.md)
 
 # Hörbuchklöppler
 
 Hörbuchklöppler turns audio files into a chaptered `.m4b` audiobook with
-cover art and metadata. The macOS app and the `kloeppler` command-line tool
-share the same import and encoding code. Both accept MP3, M4A, WAV, FLAC,
-and existing M4B files.
+cover art and metadata.
+
+The macOS app and the `kloeppler` command-line tool read MP3, M4A, M4B,
+MP4, WAV and FLAC files. Both preserve embedded chapters from M4A, M4B
+and MP4 files. The MP4 index sits at the start of the output file so
+players can read the chapter list while the audio is still loading.
 
 ## Audio quality and file size
 
@@ -19,9 +22,8 @@ sample rate and use stereo.
 
 ## Edit chapters and save a project
 
-Import a folder or drop audio files into the app. Each file becomes a
-chapter by default. You can edit embedded chapters from M4A, M4B and MP4
-files directly. Edit titles, reorder chapters by dragging them, or
+Import a folder or drop audio files into the app. Each file without
+chapter markers becomes one chapter. Edit titles, drag chapters to reorder them, or
 select a group and number it with a common prefix.
 
 To split a chapter, play it from the chapter list and click **Teilen**
@@ -95,6 +97,7 @@ each run.
 
 ```bash
 kloeppler "/path/to/chapters" --title "My book" --output "My book.m4b"
+kloeppler --file "My book.m4a" --inspect --max-duration 24
 kloeppler --project "My book.hkproject" --inspect --format json
 kloeppler --file 02.wav --file 01.wav --normalize-loudness --output "My book.m4b"
 ```
@@ -122,10 +125,11 @@ accepted Ctrl-C interruption, and `143` for an accepted SIGTERM.
 
 ## Encoding modes
 
-Both modes encode a complete file with a single audio track directly, even
-if you rename chapters. This saves temporary space and avoids adding gaps
-between chapters. The selected mode applies to cuts, reordered chapters,
-multiple sources and split outputs.
+When you convert a complete file with one audio track to a single M4B in
+the original order, the app and CLI encode the audio in one pass. You can
+still rename, split or merge chapters. This avoids temporary audio files
+and extra gaps between chapters. The selected mode applies when you remove
+audio, reorder chapters, combine sources or split the output across files.
 
 - **Performance (default)** encodes chapters in parallel and joins the AAC
   segments without re-encoding. It uses less temporary space. Priming and
@@ -138,8 +142,11 @@ Both modes use Apple's AudioToolbox AAC encoder with constrained variable
 bitrate. Loudness analysis only needs temporary WAV files for segmented audio.
 
 Import stops if the AAC packet count indicates a 32-bit duration overflow
-that could cut off audio. The app warns about very long output files.
-Use `--max-duration` to split the book at chapter boundaries.
+that could cut off audio. The app and CLI warn when older players may
+misread an output file's duration. The threshold is about 37.28 hours at
+32 kHz or 27.05 hours at 44.1 kHz. Use `--max-duration 24` to split the
+book at chapter boundaries into files of up to 24 hours each. If a single
+chapter exceeds that limit, split it in the app first.
 [Encoding details](docs/encoding.md)
 
 ## Development and licenses
