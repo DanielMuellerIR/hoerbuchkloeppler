@@ -109,7 +109,7 @@ struct CLIExecution {
         }
         try throwIfInterrupted()
         if !session.lastImportFailures.isEmpty {
-            writeStandardError("Fehler: Der Ordnerimport wurde vollständig verworfen:")
+            writeStandardError("Fehler: Der Import wurde vollständig verworfen:")
             for failure in session.lastImportFailures {
                 writeStandardError("  \(failure.sourceDescription): \(failure.message)")
             }
@@ -194,6 +194,9 @@ struct CLIExecution {
     }
 
     private func reportInspection(_ plan: ConversionPlan) async throws {
+        for warning in plan.durationWarnings(sampleRate: session.settings.sampleRate) {
+            session.addLog(warning, type: .warning)
+        }
         if output.isJSON {
             try output.emitJSON(await InspectionReport(session: session, outputs: plan.outputURLs))
         } else {

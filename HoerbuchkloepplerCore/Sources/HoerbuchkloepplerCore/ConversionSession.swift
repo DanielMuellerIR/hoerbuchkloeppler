@@ -483,7 +483,7 @@ public final class ConversionSession: ObservableObject, Identifiable {
         case .cancelled: return .cancelled
         }
 
-        let candidates: [AudioFile]
+        var candidates: [AudioFile]
         if file.isChapterContainer {
             switch await extractChapterResult(from: file, importToken: importToken, knownFile: analysis.file) {
             case .files(let files): candidates = files
@@ -501,7 +501,9 @@ public final class ConversionSession: ObservableObject, Identifiable {
             return .failure(AudioImportFailure(sourceURL: file.source, reason: .sourceChanged))
         }
 
-        for candidate in candidates {
+        for index in candidates.indices {
+            candidates[index].sourceExtent = analysis.file.sourceExtent
+            let candidate = candidates[index]
             guard candidate.duration.isFinite, candidate.duration > 0 else {
                 return .failure(
                     AudioImportFailure(sourceURL: file.source, reason: .unreadableDuration)
@@ -1366,7 +1368,7 @@ public final class ConversionSession: ObservableObject, Identifiable {
         showSelectionUI = resolution.shouldShowSelection
     }
 
-    /// Schwerer Teil des Ordner-Imports: rekursiv scannen, m4b-Kapitel via ffmpeg
+    /// Schwerer Teil des Ordner-Imports: rekursiv scannen, eingebettete Kapitel via ffmpeg
     /// extrahieren, Dauern/eingebettetes Artwork lesen. Rührt **keinen**
     /// `@Published`-State an. Die AVFoundation-Aufrufe suspendieren asynchron;
     /// der Dateisystem- und ffmpeg-Anteil läuft außerhalb des Main Actors.
@@ -1481,7 +1483,7 @@ public final class ConversionSession: ObservableObject, Identifiable {
         }
     }
 
-    /// Ein m4b liefert mehrere Kapitel mit derselben physischen URL. Seine
+    /// Ein MP4-Container liefert mehrere Kapitel mit derselben physischen URL. Seine
     /// eingebetteten Metadaten müssen trotzdem nur einmal gelesen werden.
     nonisolated static func uniqueArtworkCandidates(_ files: [AudioFile]) -> [AudioFile] {
         var seen = Set<String>()

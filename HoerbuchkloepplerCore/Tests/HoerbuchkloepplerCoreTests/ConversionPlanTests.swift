@@ -10,6 +10,23 @@ struct SplitAudioFilesTests {
         AudioFile(url: URL(fileURLWithPath: "/tmp/a.mp3"), startTime: 0, duration: hours * 3600, chapterTitle: "x")
     }
 
+    @Test("32-Bit-Grenze gilt je Ausgabedatei und Abtastrate", arguments: [32_000, 44_100, 48_000])
+    func durationWarnings(rate: Int) {
+        let limit = 4_294_967_296.0 / Double(rate)
+        func warnings(_ seconds: [Double], split: Int? = nil) -> [String] {
+            let files = seconds.map { testAudioFile(URL(fileURLWithPath: "/tmp/audio.m4a"), duration: $0) }
+            let plan = ConversionPlanner.makePlan(
+                files: files, outputURL: URL(fileURLWithPath: "/tmp/Buch.m4b"), maxDurationHours: split
+            )
+            return plan.durationWarnings(sampleRate: rate)
+        }
+        #expect(warnings([limit - 1]).isEmpty)
+        #expect(warnings([limit / 2, limit / 2]).count == 1)
+        #expect(warnings([limit / 2, limit / 2], split: 20).isEmpty)
+        let overlong = warnings([60, limit + 1], split: 20)
+        #expect(overlong.count == 1 && overlong[0].contains("Buch-02.m4b"))
+    }
+
     @Test("Ohne Maximaldauer bleibt alles eine Gruppe")
     func noMaxDuration() {
         let groups = ConversionPlanner.splitAudioFilesIfNeeded([file(1), file(1)], maxDurationHours: nil)

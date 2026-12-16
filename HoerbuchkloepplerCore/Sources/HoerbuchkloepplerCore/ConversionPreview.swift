@@ -32,6 +32,11 @@ public struct ConversionPreview: Sendable {
         let largestGroup = plan.groups.map { $0.reduce(0) { $0 + $1.duration } }.max() ?? 0
         // CVBR und Container haben Spielraum; 32 MiB je Ausgabe decken das Cover.
         targetBytes = Self.bytes(duration * bitrate / 8 * 1.25 + Double(plan.groups.count) * 32 * 1024 * 1024)
+        if plan.directSource != nil {
+            // Der Direktlauf benötigt nur Steuerdateien und den Cover-Snapshot.
+            tempBytes = 32 * 1024 * 1024
+            return
+        }
         let tempRate = normalized.useParallelEncoding
             ? bitrate / 8 * 1.25
             : Double(normalized.sampleRate * (normalized.isMono ? 1 : 2) * 2)

@@ -126,7 +126,7 @@ enum SourceDiscovery {
             }
             // Derselbe Provider darf dasselbe Kapitel nicht mehrfach liefern.
             // Start und Dauer gehören zum Schlüssel, damit unterschiedliche
-            // Kapitel desselben m4b/mp4-Containers erhalten bleiben.
+            // Kapitel desselben MP4-Containers erhalten bleiben.
             let segmentKey = "\(target)\u{0}\(source.path)\u{0}"
                 + "\(file.startTime.bitPattern)\u{0}\(file.duration.bitPattern)"
             guard seenSegments.insert(segmentKey).inserted else {

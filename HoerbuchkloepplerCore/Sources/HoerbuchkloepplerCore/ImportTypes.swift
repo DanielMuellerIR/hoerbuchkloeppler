@@ -9,6 +9,7 @@ struct ImportToken: Equatable, Sendable {
 public struct AudioImportFailure: Equatable, Sendable {
     public enum Reason: Equatable, Sendable {
         case unreadableDuration
+        case durationOverflow
         case noAudioTrack
         case chapterAnalysisTimedOut
         case analysisFailed
@@ -52,6 +53,9 @@ public struct AudioImportFailure: Equatable, Sendable {
         switch reason {
         case .unreadableDuration:
             return "Keine positive Audiodauer lesbar"
+        case .durationOverflow:
+            return "Verdacht auf 32-Bit-Überlauf der MP4-Dauer. Die AAC-Pakete enthalten deutlich mehr Audio. "
+                + "Bitte die Quelle vor dem Import prüfen, sonst könnte Ton fehlen"
         case .noAudioTrack:
             return "Kein lesbarer Audio-Stream enthalten"
         case .chapterAnalysisTimedOut:

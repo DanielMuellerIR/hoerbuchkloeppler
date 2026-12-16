@@ -49,29 +49,29 @@ enum LoudnessAnalyzer {
         context.registerTempDirectory(directory)
         defer { context.removeTempDirectory(directory) }
 
-        session.enqueueLog(
-            "Lautheitsanalyse: zusätzlicher vollständiger Dekodier- und Analysepass für das gesamte Buch; temporärer WAV-Bestand.",
-            type: .info,
-            runID: context.id
-        )
         let files = plan.groups.flatMap { $0 }
-        guard let segments = encoder.encode(
-            files,
-            in: directory,
-            mode: .decodeWAV,
-            progress: EncodingProgress(base: 0, weight: 0)
-        ) else {
-            throw LoudnessError.bookDecodingFailed
+        let input: FFmpegMuxer.Input
+        let format: String
+        if let source = plan.directSource {
+            try ConversionPlanner.validateInputSnapshots(for: files, expected: plan.inputSnapshots)
+            input = .source(source)
+            let channels = encoder.settings.isMono ? "mono" : "stereo"
+            format = "aformat=sample_rates=\(encoder.settings.sampleRate):channel_layouts=\(channels),"
+        } else {
+            guard let segments = encoder.encode(
+                files, in: directory, mode: .decodeWAV,
+                progress: EncodingProgress(base: 0, weight: 0)
+            ) else { throw LoudnessError.bookDecodingFailed }
+            input = .segments(segments)
+            format = ""
         }
+        session.enqueueLog("Lautheitsanalyse: zusätzlicher Messdurchlauf für das gesamte Buch.",
+                           type: .info, runID: context.id)
         session.enqueueSegmentReset(title: "Buchlautheit messen", phase: .measuringLoudness, runID: context.id)
-        let list = directory.appendingPathComponent("analysis.txt")
-        try FFmpegWrapper.writeConcatList(segments, to: list)
-
         let process = Process()
         process.executableURL = encoder.executableURL
-        process.arguments = [
-            "-nostdin", "-hide_banner", "-nostats", "-f", "concat", "-safe", "0", "-i", list.path,
-            "-af", "loudnorm=I=-18:TP=-1:LRA=50:print_format=json", "-f", "null", "-"
+        process.arguments = ["-nostdin", "-hide_banner", "-nostats"] + (try input.arguments(in: directory)) + [
+            "-map", "0:a:0", "-af", format + "loudnorm=I=-18:TP=-1:LRA=50:print_format=json", "-f", "null", "-"
         ]
         let pipe = Pipe()
         process.standardError = pipe

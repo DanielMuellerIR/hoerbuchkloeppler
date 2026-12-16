@@ -173,8 +173,10 @@ extension ConversionSession {
         let offset = absoluteTime - original.startTime
         guard offset.isFinite, offset > 0.01, original.duration - offset > 0.01 else { return }
         let found = FoundFile(source: original.sourceURL, resolved: original.url)
-        let first = AudioFile(foundFile: found, startTime: original.startTime, duration: offset, chapterTitle: original.chapterTitle)
-        let second = AudioFile(foundFile: found, startTime: absoluteTime, duration: original.duration - offset, chapterTitle: original.chapterTitle + " (2)")
+        var first = AudioFile(foundFile: found, startTime: original.startTime, duration: offset, chapterTitle: original.chapterTitle)
+        var second = AudioFile(foundFile: found, startTime: absoluteTime, duration: original.duration - offset, chapterTitle: original.chapterTitle + " (2)")
+        first.sourceExtent = original.sourceExtent
+        second.sourceExtent = original.sourceExtent
         inheritProjectSource(from: original.id, to: first.id)
         inheritProjectSource(from: original.id, to: second.id)
         var files = audioFiles; files.replaceSubrange(index...index, with: [first, second])
@@ -198,7 +200,10 @@ extension ConversionSession {
     public func mergeChapterWithNext(id: UUID) {
         guard let (index, origins) = mergeCandidate(id: id) else { return }
         let first = audioFiles[index], second = audioFiles[index + 1]
-        let merged = AudioFile(foundFile: FoundFile(source: first.sourceURL, resolved: first.url), startTime: first.startTime, duration: first.duration + second.duration, chapterTitle: first.chapterTitle)
+        var merged = AudioFile(foundFile: FoundFile(source: first.sourceURL, resolved: first.url), startTime: first.startTime, duration: first.duration + second.duration, chapterTitle: first.chapterTitle)
+        if first.sourceExtent == second.sourceExtent {
+            merged.sourceExtent = first.sourceExtent
+        }
         projectSourceOrigins[merged.id] = origins
         var files = audioFiles; files.replaceSubrange(index...(index + 1), with: [merged])
         editChapters(files)

@@ -143,7 +143,7 @@ struct KloepplerCLI: AsyncParsableCommand {
     @Option(name: .long, help: "Gleichzeitige Quellanalysen (1–8, Default 4).")
     var importWorkers: Int?
 
-    @Flag(name: .long, help: "Buchlautheit messen; zusätzlicher vollständiger Dekodier-/Analysepass und temporäre WAV-Dateien.")
+    @Flag(name: .long, help: "Buchlautheit in einem zusätzlichen Durchlauf messen. Bei Direktkodierung entfallen temporäre WAV-Dateien.")
     var analyzeLoudness = false
     @Flag(name: .long, help: "Buchweit auf -18 LUFS angleichen, durch Spitzenreserve begrenzt; impliziert Analyse.")
     var normalizeLoudness = false

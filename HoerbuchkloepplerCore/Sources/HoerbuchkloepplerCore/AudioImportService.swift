@@ -95,6 +95,10 @@ final class AudioImportService: Sendable {
                 guard seconds.isFinite, seconds > 0 else {
                     return .failure(AudioImportFailure(sourceURL: file.source, reason: .unreadableDuration))
                 }
+                if file.isChapterContainer,
+                   AACDurationCheck.hasLikelyOverflow(at: file.readURL, reportedSeconds: seconds) {
+                    return .failure(AudioImportFailure(sourceURL: file.source, reason: .durationOverflow))
+                }
                 let title = await AudioFile.findRobustTag(for: "title", in: metadata)
                     ?? file.source.deletingPathExtension().lastPathComponent
                 guard !Task.isCancelled else { return .cancelled }
@@ -115,8 +119,12 @@ final class AudioImportService: Sendable {
                       ImportSourceIdentity(followingSymlink: file.source)?.matchesContentSnapshot(identity) == true else {
                     return .failure(AudioImportFailure(sourceURL: file.source, reason: .sourceChanged))
                 }
+                var audio = AudioFile(foundFile: file, startTime: 0, duration: seconds, chapterTitle: title)
+                if tracks.filter({ $0.mediaType == .audio }).count == 1 {
+                    audio.sourceExtent = .init(duration: seconds, identity: identity)
+                }
                 let analysis = ImportedSourceAnalysis(
-                    file: AudioFile(foundFile: file, startTime: 0, duration: seconds, chapterTitle: title),
+                    file: audio,
                     identity: identity,
                     artworkItems: metadata.filter(AudioFile.isArtworkItem),
                     bookMetadata: bookMetadata

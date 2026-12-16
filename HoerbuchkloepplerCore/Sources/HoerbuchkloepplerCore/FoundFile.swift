@@ -17,7 +17,7 @@ public struct FoundFile: Equatable, Sendable {
         "mp3", "m4a", "wav", "flac", "m4b", "mp4"
     ]
     private static let imageExtensions: Set<String> = ["jpg", "jpeg", "png"]
-    private static let chapterContainerExtensions: Set<String> = ["m4b", "mp4"]
+    private static let chapterContainerExtensions: Set<String> = ["m4a", "m4b", "mp4"]
 
     public let source: URL
     public let resolved: URL

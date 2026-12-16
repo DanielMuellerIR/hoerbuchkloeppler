@@ -623,6 +623,36 @@ struct StagingTransactionTests {
         #expect(try String(contentsOf: sentinel, encoding: .utf8) == "nicht verändern")
     }
 
+    @Test("Ein zu kleiner MP4-Index wird auf demselben Inode einmal neu geschrieben")
+    @MainActor
+    func retrySmallMP4Header() throws {
+        let directory = try makeTestDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let staging = try OutputStaging.createProtectedOutput(for: directory.appendingPathComponent("Buch.m4b"))
+        let session = ConversionSession(settings: AudioSettings())
+        let ffmpeg = try #require(ToolLocator.binaryURL(name: "ffmpeg"))
+        var starts = 0
+        let success = FFmpegMuxer.run(
+            args: ["-nostdin", "-y", "-f", "lavfi", "-i", "sine=duration=4", "-c:a", "aac"],
+            session: session, context: session.beginConversionRun(),
+            progressBase: 0, progressWeight: 1, phaseDuration: 4,
+            logMessage: "Testlauf", pacmanTitle: "Test", staging: staging, moovSize: 128,
+            beforeProcessStart: { starts += 1 }, executableURL: ffmpeg
+        )
+        try #require(success && starts == 2 && staging.stillOwnsProtectedOutput())
+        let decoded = ProcessRunner.capture(
+            executableURL: ffmpeg,
+            arguments: ["-nostdin", "-v", "error", "-xerror", "-i", staging.url.path,
+                        "-ar", "8000", "-ac", "1", "-f", "s16le", "-"],
+            timeout: 15
+        )
+        guard case .completed(0, let pcm) = decoded else {
+            Issue.record("Die neu geschriebene Datei lässt sich nicht dekodieren")
+            return
+        }
+        #expect(abs(pcm.count - 4 * 8000 * 2) < 1024)
+    }
+
     @Test("ffmpeg schreibt nach der Vorprüfung weiter auf den geöffneten Staging-Inode")
     @MainActor
     func finalProcessOutputIsBoundToDescriptor() throws {

@@ -21,9 +21,9 @@ Stereo wählen.
 ## Kapitel bearbeiten und Projekt speichern
 
 Importiere einen Ordner oder zieh Audiodateien ins App-Fenster. Aus jeder
-Datei entsteht zunächst ein Kapitel. Bei M4B-Dateien übernimmt die App
-vorhandene Kapitelmarken als bearbeitbare Kapitel. Titel lassen sich ändern,
-Kapitel verschieben und eine Auswahl mit gemeinsamem Präfix nummerieren.
+Datei entsteht zunächst ein Kapitel. Die App übernimmt eingebettete Kapitel
+aus M4A-, M4B- und MP4-Dateien. Du kannst Titel ändern, Kapitel verschieben
+und eine Auswahl mit gemeinsamem Präfix nummerieren.
 
 Zum Teilen spielst du das Kapitel in der Liste ab und klickst an der
 gewünschten Stelle auf **Teilen**. **Zusammenführen** verbindet das
@@ -129,6 +129,12 @@ angenommenen SIGTERM.
 
 ## Kodiermodi
 
+Bei einer vollständigen Datei mit einer Tonspur kodiert die App in beiden
+Modi direkt, auch wenn du Kapitel umbenannt hast. Das spart temporären
+Speicher und vermeidet zusätzliche Pausen an den Kapitelgrenzen.
+Bei Schnitten, geänderter Reihenfolge, mehreren Quellen oder mehreren
+Ausgabeteilen gilt die gewählte Einstellung.
+
 - **Performance (Voreinstellung)** kodiert die Kapitel parallel und
   verbindet die AAC-Segmente ohne erneute Kodierung. Das braucht weniger
   temporären Speicher. Die vom Encoder hinzugefügten Samples an den
@@ -138,8 +144,13 @@ angenommenen SIGTERM.
   hinweg läuft. Bei langen Büchern können mehrere GB an WAV-Dateien anfallen.
 
 Beide Modi nutzen Apples AAC-Encoder AudioToolbox mit begrenzter variabler
-Bitrate. Die optionale Lautheitsanalyse braucht in beiden Modi temporäre
-WAV-Dateien. [Details zur Kodierung](docs/encoding.md)
+Bitrate. Die optionale Lautheitsanalyse braucht nur bei der Verarbeitung
+in Abschnitten temporäre WAV-Dateien.
+
+Bei Verdacht auf einen 32-Bit-Überlauf der AAC-Dauer stoppt der Import,
+damit kein gekürztes Hörbuch entsteht. Bei sehr langen Ausgaben warnt die
+App pro Datei. Mit `--max-duration` kannst du an Kapitelgrenzen teilen.
+[Details zur Kodierung](docs/encoding.md)
 
 ## Entwicklung und Lizenzen
 

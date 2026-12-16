@@ -6,29 +6,6 @@ import ImageIO
 
 @Suite("Buchlautheit", .serialized)
 struct LoudnessTests {
-    @MainActor
-    private func waitForConversion(
-        _ session: ConversionSession,
-        timeout: Duration = .seconds(30)
-    ) async -> Bool {
-        let deadline = ContinuousClock.now + timeout
-        while session.isConverting, ContinuousClock.now < deadline {
-            try? await Task.sleep(for: .milliseconds(20))
-        }
-        guard session.isConverting else { return true }
-
-        Issue.record("Konvertierung lief nach \(timeout) noch; Testlauf wird abgebrochen")
-        _ = FFmpegWrapper.cancelConversion(session: session)
-        let cleanupDeadline = ContinuousClock.now + .seconds(5)
-        while session.isConverting, ContinuousClock.now < cleanupDeadline {
-            try? await Task.sleep(for: .milliseconds(20))
-        }
-        if session.isConverting {
-            Issue.record("Abbruchbereinigung endete nicht innerhalb von 5 Sekunden")
-        }
-        return false
-    }
-
     @Test func commonGainPreservesDynamicsAndPeakHeadroom() throws {
         let result = try LoudnessMeasurement.parse(Data("noise\n{\"input_i\":\"-26.5\",\"input_tp\":\"-3.0\"}\n".utf8))
         #expect(result.gainDB == 2)

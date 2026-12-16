@@ -316,14 +316,15 @@ im genannten temporären Ordner. Format und Grenzen: [Projekte](projects.md).
 überschreiben die jeweiligen importierten Projektwerte.
 `--analyze-loudness` misst das vollständige Buch; `--normalize-loudness`
 impliziert die Analyse und wendet einen gemeinsamen linearen Pegel an.
-Zusätzlicher Dekodier-/Analysepass und temporärer WAV-Bestand werden vorab
-in der GUI erklärt und im Lauf protokolliert. Beide Optionen sind standardmäßig aus.
+Der zusätzliche Messdurchlauf liest bei Direktkodierung die Quelle ohne
+temporäre WAV-Dateien. Beide Optionen sind standardmäßig aus.
 
 ## Erweiterte Abnahme
 
 Voraussetzungen: `ffmpeg` in `Resources/bin/` (`./build.sh --deps-only`, liegt
-nicht im Repo), die Debug-CLI aus `swift build` und für
-`verify_audio_transitions.py` zusätzlich `ffprobe` im PATH (Homebrew). Die
+nicht im Repo), die Debug-CLI aus `swift build` und das macOS-Werkzeug `afinfo`.
+`verify_audio_transitions.py` prüft den MP4-Index, die dekodierten Tonwechsel
+und die Kapitelmarken nach Schnitten und nach dem Reimport als M4A. Die
 Skripte brechen mit klarer Meldung ab, wenn etwas fehlt. Danach, nach
 `swift test` im Core:
 

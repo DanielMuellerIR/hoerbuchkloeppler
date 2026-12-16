@@ -1,43 +1,30 @@
 import Foundation
 
 enum FFmpegMuxer {
-    private static func writeConcatAndChapters(
-        segments: [URL],
-        group: [AudioFile],
-        listFile: URL,
-        metaFile: URL,
-        session: ConversionSession,
-        runID: UUID
-    ) -> Bool {
-        do {
-            let metaContent = try FFMetadata.encodeChapters(group: group)
-            try FFmpegWrapper.writeConcatList(segments, to: listFile)
-            try metaContent.write(to: metaFile, atomically: true, encoding: .utf8)
-            return true
-        } catch {
-            session.enqueueLog(
-                "KRITISCHER FEHLER: Steuerdateien konnten nicht geschrieben werden: \(error.localizedDescription)",
-                type: .error,
-                runID: runID
-            )
-            return false
+    enum Input {
+        case source(URL)
+        case segments([URL])
+
+        func arguments(in directory: URL) throws -> [String] {
+            switch self {
+            case .source(let url): return ["-i", url.path]
+            case .segments(let segments):
+                let list = directory.appendingPathComponent("audio_list.txt")
+                try FFmpegWrapper.writeConcatList(segments, to: list)
+                return ["-f", "concat", "-safe", "0", "-i", list.path]
+            }
         }
     }
 
-    /// Gemeinsamer MP4/M4B-Mux-Aufbau für Standard- und Parallelmodus. Nur die
-    /// Audio-Codecargumente unterscheiden sich; Inputs, Metadaten, Cover-Mapping
-    /// und Ausgabe müssen in beiden Pfaden identisch bleiben.
+    /// Ein gemeinsamer Mux für direkte Quellen, WAV- und AAC-Segmente.
     private static func finalMuxArguments(
-        listFile: URL,
+        inputArguments: [String],
         metaFile: URL,
         coverInput: String?,
         audioMode: MuxAudioMode,
         job: ConversionJob
     ) -> [String] {
-        var arguments = [
-            "-nostdin", "-y", "-f", "concat", "-safe", "0", "-i", listFile.path,
-            "-i", metaFile.path
-        ]
+        var arguments = ["-nostdin", "-y"] + inputArguments + ["-i", metaFile.path]
         // Parallelmodus: Die fertig kodierten Segmente werden per concat nur
         // noch kopiert (`-c:a copy`). Ohne `-copyts` setzt ffmpeg die Zeitstempel
         // je Segment neu auf und die Kapitelmarken aus der FFMETADATA-Datei
@@ -47,7 +34,8 @@ enum FFmpegMuxer {
         if let coverInput { arguments += ["-i", coverInput] }
         arguments += audioMode.codecArguments
         arguments += [
-            "-map", "0:a", "-map_metadata", "1",
+            // Auch bei eingebetteten Kapiteln gelten die Titel des Projekts.
+            "-map", "0:a:0", "-map_metadata", "1", "-map_chapters", "1",
             "-metadata", "title=\(job.title)",
             "-metadata", "album=\(job.title)",
             "-metadata", "artist=\(job.author)",
@@ -61,15 +49,26 @@ enum FFmpegMuxer {
         if coverInput != nil {
             arguments += ["-map", "2:0", "-c:v", "copy", "-disposition:v", "attached_pic"]
         }
-        // Der MP4-Muxer leitet das Format sonst aus der Dateiendung ab. Der
-        // Produktionspfad schreibt aber auf einen Dateideskriptor, deshalb muss
-        // das Format ausdrücklich dabeistehen.
-        arguments += ["-f", "ipod", "/dev/fd/0"]
         return arguments
     }
 
+    // +faststart öffnet die Datei nochmals zum Lesen. Unter macOS teilt
+    // /dev/fd/0 dann den Schreiboffset und ffmpeg kann Audiodaten überschreiben.
+    // Stattdessen vor mdat Platz für moov lassen: vier Byte je AAC-Paket
+    // (stsz), Kapitel- und Chunk-Tabellen, Tags, Cover und etwas Spielraum.
+    private static func headerSize(job: ConversionJob, group: [AudioFile], duration: Double) -> Int {
+        let packets = ceil(duration * Double(job.settings.sampleRate) / 1024)
+        let tags = [job.title, job.title, job.author, job.genre, job.narrator, job.series,
+                    job.volumeNumber, job.language]
+        let bytes = 16_384 + Double(job.coverData?.count ?? 0)
+            + tags.reduce(0.0) { $0 + Double($1.utf8.count) }
+            + group.reduce(0.0) { $0 + 256 + Double($1.chapterTitle.utf8.count) }
+            + 4 * packets
+        return Int(min(Double(Int32.max), max(0, bytes)))
+    }
+
     static func mux(
-        _ segments: [URL],
+        _ input: Input,
         group: [AudioFile],
         directory: URL,
         staging: StagingOutputHandle,
@@ -81,16 +80,18 @@ enum FFmpegMuxer {
         progress: EncodingProgress,
         duration: TimeInterval
     ) -> Bool {
-        let listFile = directory.appendingPathComponent("audio_list.txt")
         let metaFile = directory.appendingPathComponent("chapters.txt")
-        guard writeConcatAndChapters(
-            segments: segments,
-            group: group,
-            listFile: listFile,
-            metaFile: metaFile,
-            session: session,
-            runID: context.id
-        ) else { return false }
+        let inputArguments: [String]
+        do {
+            inputArguments = try input.arguments(in: directory)
+            try FFMetadata.encodeChapters(group: group).write(to: metaFile, atomically: true, encoding: .utf8)
+        } catch {
+            session.enqueueLog(
+                "Steuerdateien konnten nicht geschrieben werden: \(error.localizedDescription)",
+                type: .error, runID: context.id
+            )
+            return false
+        }
 
         let coverInput = resolveCoverInputPath(
             job: job,
@@ -99,7 +100,7 @@ enum FFmpegMuxer {
             runID: context.id
         )
         let args = finalMuxArguments(
-            listFile: listFile,
+            inputArguments: inputArguments,
             metaFile: metaFile,
             coverInput: coverInput,
             audioMode: audioMode,
@@ -130,6 +131,7 @@ enum FFmpegMuxer {
             pacmanTitle: progressTitle,
             phase: phase,
             staging: staging,
+            moovSize: headerSize(job: job, group: group, duration: duration),
             executableURL: executableURL
         )
     }
@@ -145,6 +147,7 @@ enum FFmpegMuxer {
         pacmanTitle: String,
         phase: ConversionPhase = .encoding,
         staging: StagingOutputHandle? = nil,
+        moovSize: Int? = nil,
         beforeProcessStart: (() -> Void)? = nil,
         executableURL: URL
     ) -> Bool {
@@ -152,6 +155,43 @@ enum FFmpegMuxer {
         if context.isCancelled { return false }
         session.enqueueLog(logMessage, type: .highlight, runID: context.id)
 
+        var reservation = moovSize
+        while true {
+            var arguments = args
+            if let reservation {
+                arguments += ["-moov_size", String(reservation), "-f", "ipod", "/dev/fd/0"]
+            }
+            let outcome = runOnce(
+                args: arguments, session: session, context: context,
+                range: EncodingProgress(base: progressBase, weight: progressWeight),
+                phaseDuration: phaseDuration, staging: staging,
+                retryableSize: reservation == moovSize ? reservation : nil,
+                beforeProcessStart: beforeProcessStart, executableURL: executableURL
+            )
+            switch outcome {
+            case .completed: return true
+            case .failed: return false
+            case .retry(let larger):
+                guard !context.isCancelled, let staging, staging.resetForRetry() else { return false }
+                session.enqueueLog(
+                    "MP4-Index größer als erwartet. Wiederhole den letzten Schritt mit mehr Platz für den Index.",
+                    type: .warning, runID: context.id
+                )
+                reservation = larger
+            }
+        }
+    }
+
+    private enum Attempt {
+        case completed, failed
+        case retry(headerSize: Int)
+    }
+
+    private static func runOnce(
+        args: [String], session: ConversionSession, context: ConversionContext,
+        range: EncodingProgress, phaseDuration: TimeInterval, staging: StagingOutputHandle?,
+        retryableSize: Int?, beforeProcessStart: (() -> Void)?, executableURL: URL
+    ) -> Attempt {
         let process = Process()
         process.executableURL = executableURL
         process.arguments = args
@@ -177,17 +217,17 @@ enum FFmpegMuxer {
                     type: .error,
                     runID: context.id
                 )
-                return false
+                return .failed
             }
             beforeProcessStart?()
-            guard try context.run(process) else { return false }
+            guard try context.run(process) else { return .failed }
             let outputReader = ProcessPipeReader(handle: pipe.fileHandleForReading)
             try? pipe.fileHandleForWriting.close()
             outputReader.start(state: FFmpegProgressParser()) { parser, data in
                 guard let currentSeconds = parser.consume(data), phaseDuration > 0 else { return }
                 let progress = min(1, max(0, currentSeconds / phaseDuration))
                 session.enqueueProgress(
-                    FFmpegWrapper.mappedProgress(base: progressBase, weight: progressWeight, phaseProgress: progress),
+                    range.map(progress),
                     segmentIndex: 0,
                     segmentProgress: progress,
                     runID: context.id
@@ -198,14 +238,14 @@ enum FFmpegMuxer {
             let hadBackgroundProcesses = ProcessTerminator
                 .terminateRemainingOwnedGroup(process)
             let stderrData = outputReader.waitUntilEOF(timeout: 0.25)
-            if context.isCancelled { return false }
+            if context.isCancelled { return .failed }
             if hadBackgroundProcesses {
                 session.enqueueLog(
                     "KRITISCHER FEHLER: Werkzeug meldete Exit, ließ aber Hintergrundprozesse zurück. Die Ausgabe wird nicht übernommen.",
                     type: .error,
                     runID: context.id
                 )
-                return false
+                return .failed
             }
             if outputReader.joinTimedOut || outputReader.failedToReadOutput {
                 session.enqueueLog(
@@ -213,23 +253,25 @@ enum FFmpegMuxer {
                     type: .error,
                     runID: context.id
                 )
-                return false
+                return .failed
             }
             if process.terminationStatus == 0 {
                 session.enqueueProgress(
-                    FFmpegWrapper.mappedProgress(
-                        base: progressBase,
-                        weight: progressWeight,
-                        phaseProgress: 1
-                    ),
+                    range.map(1),
                     segmentIndex: 0,
                     segmentProgress: 1,
                     runID: context.id
                 )
-                return true
+                return .completed
             }
             let details = String(data: stderrData, encoding: .utf8)?
                 .trimmingCharacters(in: .whitespacesAndNewlines)
+            if let details, let size = retryableSize,
+               let match = details.firstMatch(of: /reserved_moov_size is too small, needed (\d+) additional/),
+               let missing = Int32(match.1), missing > 0 {
+                let larger = size + Int(missing) + 16_384
+                if larger <= Int32.max { return .retry(headerSize: larger) }
+            }
             let suffix = details.map { $0.isEmpty ? "" : "\n\($0)" } ?? ""
             session.enqueueLog(
                 "KRITISCHER FEHLER beim finalen Zusammenfügen. "
@@ -237,7 +279,7 @@ enum FFmpegMuxer {
                 type: .error,
                 runID: context.id
             )
-            return false
+            return .failed
         } catch {
             if !context.isCancelled {
                 session.enqueueLog(
@@ -246,7 +288,7 @@ enum FFmpegMuxer {
                     runID: context.id
                 )
             }
-            return false
+            return .failed
         }
     }
 

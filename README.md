@@ -20,8 +20,8 @@ sample rate and use stereo.
 ## Edit chapters and save a project
 
 Import a folder or drop audio files into the app. Each file becomes a
-chapter by default, and existing chapter markers in M4B files are preserved
-as editable chapters. Edit titles, reorder chapters by dragging them, or
+chapter by default. You can edit embedded chapters from M4A, M4B and MP4
+files directly. Edit titles, reorder chapters by dragging them, or
 select a group and number it with a common prefix.
 
 To split a chapter, play it from the chapter list and click **Teilen**
@@ -122,6 +122,11 @@ accepted Ctrl-C interruption, and `143` for an accepted SIGTERM.
 
 ## Encoding modes
 
+Both modes encode a complete file with a single audio track directly, even
+if you rename chapters. This saves temporary space and avoids adding gaps
+between chapters. The selected mode applies to cuts, reordered chapters,
+multiple sources and split outputs.
+
 - **Performance (default)** encodes chapters in parallel and joins the AAC
   segments without re-encoding. It uses less temporary space. Priming and
   padding on each segment can shift audio transitions near chapter marks.
@@ -130,7 +135,11 @@ accepted Ctrl-C interruption, and `143` for an accepted SIGTERM.
   take several GB for long books.
 
 Both modes use Apple's AudioToolbox AAC encoder with constrained variable
-bitrate. Optional loudness analysis uses temporary WAV files in either mode.
+bitrate. Loudness analysis only needs temporary WAV files for segmented audio.
+
+Import stops if the AAC packet count indicates a 32-bit duration overflow
+that could cut off audio. The app warns about very long output files.
+Use `--max-duration` to split the book at chapter boundaries.
 [Encoding details](docs/encoding.md)
 
 ## Development and licenses

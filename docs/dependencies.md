@@ -31,7 +31,7 @@
   dann im `$PATH`, dann in den üblichen Installationsorten Homebrew
   (`/opt/homebrew/bin`, `/usr/local/bin`) und MacPorts (`/opt/local/bin`)
   (Fallback, falls die eingebetteten Binaries fehlen).
-- `ffprobe` wird **nicht** benötigt — die Kapitel-Analyse von m4b/mp4 läuft über
+- `ffprobe` wird **nicht** benötigt — die Kapitelanalyse von M4A, M4B und MP4 läuft über
   `ffmpeg` (`-f ffmetadata`, ausgewertet mit `FFMetadata.decodeChapters`).
   So funktioniert der m4b-Re-Import
   auch ohne separat installiertes ffprobe.

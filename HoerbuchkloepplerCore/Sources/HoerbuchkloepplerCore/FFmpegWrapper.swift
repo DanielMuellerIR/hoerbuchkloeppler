@@ -723,9 +723,14 @@ public enum FFmpegWrapper {
         session.addLog("STARTE VORGANG \(titleStr) / \(authorStr), Dauer: \(durationStr)", type: .highlight)
         session.addLog("Eingangsdateien: \(fileCount) Dateien mit insgesamt \(sizeStr)", type: .info)
         session.addLog("Kodierungsparameter: \(channels) \(job.settings.sampleRate) Hz, \(job.settings.bitrate)bit/s AAC.", type: .info)
-        let modeName = job.settings.useParallelEncoding ? "Performance-Modus (Parallel)" : "Standard-Modus (Sequenziell)"
+        let modeName = plan.directSource != nil ? "Direktkodierung ohne Zwischensegmente"
+            : (job.settings.useParallelEncoding ? "Performance-Modus (Parallel)" : "Standard-Modus (Sequenziell)")
         let codecInfo = "Apple AudioToolbox / Constrained Variable Bitrate"
         session.addLog("Technik: \(modeName) via \(codecInfo)", type: .info)
+
+        for warning in plan.durationWarnings(sampleRate: job.settings.sampleRate) {
+            session.addLog(warning, type: .warning)
+        }
 
         ConversionPipeline(job: job, session: session, context: context).start(
             totalDuration: plannedTotalDuration,

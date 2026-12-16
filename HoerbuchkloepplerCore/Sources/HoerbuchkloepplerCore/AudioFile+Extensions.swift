@@ -141,9 +141,9 @@ extension AudioFile {
         return data
     }
 
-    /// Analysiert m4b/mp4 Dateien mit dem **gebündelten** `ffmpeg` und extrahiert
+    /// Analysiert M4A-, M4B- und MP4-Dateien mit dem **gebündelten** `ffmpeg` und extrahiert
     /// die Kapitelstruktur. Nutzt absichtlich kein `ffprobe` — das ist NICHT
-    /// mitgeliefert und fehlt auf Maschinen ohne Homebrew, wodurch m4b-Kapitel
+    /// mitgeliefert und fehlt auf Maschinen ohne Homebrew, wodurch eingebettete Kapitel
     /// in der verteilten App verloren gingen. `ffmpeg -f ffmetadata -` schreibt
     /// die Metadaten (inkl. `[CHAPTER]`-Blöcke) nach stdout.
     public static func extractChapters(from file: FoundFile) async -> [AudioFile]? {

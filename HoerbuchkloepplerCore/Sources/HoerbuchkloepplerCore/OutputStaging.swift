@@ -51,6 +51,12 @@ final class StagingOutputHandle: Sendable {
             directory, identity: identity, owner: ownership.ownerPID)
     }
 
+    /// Auch beim zweiten Versuch ausschließlich den gehaltenen Inode verändern.
+    func resetForRetry() -> Bool {
+        stillOwnsProtectedOutput() && Darwin.ftruncate(descriptor, 0) == 0
+            && Darwin.lseek(descriptor, 0, SEEK_SET) == 0
+    }
+
     /// Foundation reicht den offenen Deskriptor als stdin (FD 0) an FFmpeg weiter.
     /// FFmpeg öffnet /dev/fd/0 als Ausgabe und liest dank -nostdin keine Befehle.
     func processInputHandle() -> FileHandle {

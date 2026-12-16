@@ -131,30 +131,31 @@ struct ConversionPipeline: Sendable {
         defer { context.removeTempDirectory(directory) }
 
         guard let staging = prepareStaging(for: destination, at: index) else { return nil }
-        let parallel = job.settings.useParallelEncoding
-        let segmentWeight = progress.weight * (parallel ? 0.9 : 0.2)
-        let segmentProgress = EncodingProgress(base: progress.base, weight: segmentWeight)
-        let muxProgress = EncodingProgress(
-            base: progress.base + segmentWeight,
-            weight: progress.weight - segmentWeight
-        )
-        guard let segments = encoder.encode(
-            files,
-            in: directory,
-            mode: parallel ? .encodeAAC(gainDB: gain) : .decodeWAV,
-            progress: segmentProgress
-        ), FFmpegMuxer.mux(
-            segments,
-            group: files,
-            directory: directory,
-            staging: staging,
-            job: job,
-            session: session,
-            context: context,
-            executableURL: encoder.executableURL,
-            audioMode: parallel ? .streamCopy : .encodeAAC(settings: job.settings, gainDB: gain),
-            progress: muxProgress,
-            duration: duration
+        let input: FFmpegMuxer.Input
+        let muxProgress: EncodingProgress
+        let audioMode: MuxAudioMode
+        if let source = job.plan.directSource {
+            input = .source(source)
+            audioMode = .encodeAAC(settings: job.settings, gainDB: gain)
+            muxProgress = progress
+        } else {
+            let parallel = job.settings.useParallelEncoding
+            let segmentWeight = progress.weight * (parallel ? 0.9 : 0.2)
+            guard let segments = encoder.encode(
+                files, in: directory, mode: parallel ? .encodeAAC(gainDB: gain) : .decodeWAV,
+                progress: EncodingProgress(base: progress.base, weight: segmentWeight)
+            ) else {
+                context.discardStagedOutput(staging.url)
+                return nil
+            }
+            input = .segments(segments)
+            audioMode = parallel ? .streamCopy : .encodeAAC(settings: job.settings, gainDB: gain)
+            muxProgress = EncodingProgress(base: progress.base + segmentWeight, weight: progress.weight - segmentWeight)
+        }
+        guard FFmpegMuxer.mux(
+            input, group: files, directory: directory, staging: staging, job: job,
+            session: session, context: context, executableURL: encoder.executableURL,
+            audioMode: audioMode, progress: muxProgress, duration: duration
         ), !context.isCancelled, let size = FileSystemEntry.nonemptyFileSize(staging.url) else {
             context.discardStagedOutput(staging.url)
             if !context.isCancelled {
@@ -165,6 +166,18 @@ struct ConversionPipeline: Sendable {
                 )
             }
             return nil
+        }
+
+        // Im Direktlauf liest erst der Mux die Quelle. Die Abschlussprüfung
+        // des Segment-Encoders findet dort nicht statt.
+        if case .source = input {
+            do {
+                try ConversionPlanner.validateInputSnapshots(for: files, expected: job.plan.inputSnapshots)
+            } catch {
+                context.discardStagedOutput(staging.url)
+                session.enqueueLog(error.localizedDescription, type: .error, runID: context.id)
+                return nil
+            }
         }
 
         // MediaInfo untersucht die fertige Staging-Datei vor der atomaren Übernahme.

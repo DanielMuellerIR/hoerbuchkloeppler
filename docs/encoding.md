@@ -1,12 +1,24 @@
 # Kodierung & Muxing
 
-Alle Argumente werden in `FFmpegWrapper.swift` gebaut.
+## Direktkodierung
+
+`ConversionPlan.directSource` prüft, ob die Kapitel einer einzigen Tonspur
+lückenlos von null bis zur analysierten Dateidauer reichen. Die Datei muss noch
+zum analysierten Stand passen und das Buch muss in eine Ausgabe passen.
+Titeländerungen sind möglich. Die App und die CLI lesen dann die Tonspur einmal
+direkt mit `-map 0:a:0` und kodieren sie mit `aac_at` und `cvbr`. Die Kapitel
+kommen ausdrücklich aus der erzeugten FFMETADATA-Datei (`-map_chapters 1`).
+Die optionale Lautheitsmessung liest die Quelle vorher einmal mit den
+Zielkanälen und der Zielabtastrate. Dabei entstehen keine WAV-Segmente.
+
+Fehlt der Nachweis für die vollständige Quelle, verarbeitet die
+`ConversionPipeline` die Abschnitte im gewählten Modus.
 
 ## Zwei Verarbeitungs-Modi
 
 Schalter: `AudioSettings.useParallelEncoding` (`true` = Parallel/Performance).
 
-### Standard-Modus — `performSequentialConversion`
+### Standard-Modus
 
 1. Jedes Kapitel **parallel** in unkomprimiertes `.wav` slicen (`pcm_s16le`,
    **Ziel-Abtastrate UND Ziel-Kanalzahl** aus den Settings) — `getArgsForStandardSlicing`.
@@ -27,7 +39,7 @@ Schalter: `AudioSettings.useParallelEncoding` (`true` = Parallel/Performance).
 Es wird genau einmal kodiert, direkt in den End-Container. **Kein** Stream-Copy
 vorkodierter Segmente.
 
-### Performance-Modus — `performParallelConversion`
+### Performance-Modus
 
 1. Jedes Kapitel **parallel** direkt mit `aac_at`/CVBR in `.m4a` enkodieren —
    `getArgsForParallelEncoding`.
@@ -103,12 +115,35 @@ eingebettetes Cover (`-disposition:v attached_pic`; auch reines
 eingebettetes Artwork via `resolveCoverInputPath`), Metadaten title/artist/genre
 sowie `album=title` (Hörbuch-Konvention: das Buch als „Album" der Kapitel).
 
+### MP4-Index vor den Audiodaten
+
+Der finale Mux schreibt über den exklusiv geöffneten Staging-Deskriptor.
+Unter macOS teilen erneute Zugriffe auf `/dev/fd/0` die Dateiposition.
+`+faststart` beschädigte dabei im Test den Ton trotz erfolgreichem Prozessende.
+`FFmpegMuxer` reserviert deshalb mit `-moov_size` vor den Audiodaten Platz
+für Paketgrößen, Kapitel, Tags und Cover. `afinfo` meldet `optimized`.
+Meldet FFmpeg konkret, wie viele Bytes fehlen, setzt die App denselben
+Deskriptor zurück und wiederholt den letzten Schritt einmal. Das kann einen
+erneuten AAC-Lauf erfordern. Erst nach Erfolg kann die Ausgabe das Ziel ersetzen.
+
 ## Auto-Split nach Dauer
 
 `makeConversionPlan` ist die gemeinsame Quelle für Gruppen und tatsächliche
 Zielpfade. `splitAudioFilesIfNeeded` gruppiert Kapitel bei `maxDurationHours`;
 Ausgabe-Namen `-01`, `-02` … via `resolveOutputURL`. GUI und CLI prüfen und
 melden genau diese Ziele. CLI-Steuerung: `--max-duration <std>`.
+
+Bei AAC in M4A, M4B und MP4 vergleicht `AACDurationCheck` die Paketanzahl
+aus AudioToolbox mit der Dauer aus AVFoundation. Fehlt ein positives Vielfaches
+von 2³² Samples, bricht der Import mit einem Hinweis ab. Die Prüfung toleriert
+vier AAC-Pakete für Vorlauf, Nachlauf und Rundung. Fehlen verlässliche
+Paketdaten, kann sie keinen Überlauf nachweisen.
+
+Ab 2³² Samples pro geplanter Ausgabedatei warnen das Konvertierungsprotokoll
+und `--inspect` vor möglichen Problemen beim Abspielen. Das entspricht rund
+37,28 Stunden bei 32 kHz und 27,05 Stunden bei 44,1 kHz. Die bestätigten
+Zielnamen bleiben unverändert. Für ein überlanges Einzelkapitel
+braucht der automatische Split eine zusätzliche Marke im Kapiteleditor.
 
 Finale ffmpeg-Läufe schreiben nie direkt mit `-y` auf eine bestehende Ausgabe.
 Fehler oder Abbruch entfernen nur die eindeutige Partial-Datei; das bestätigte
@@ -159,7 +194,7 @@ Der Gain ist das Minimum aus `−18 − LUFS` und `−1 − dBTP`: die Dynamik b
 unverändert; bei hohen Spitzen kann das Buch das Lautheitsziel nicht erreichen.
 Das ist keine kapitelweise Normalisierung und kein Dynamikkompressor.
 
-Vor dem ersten Ausgabeschritt dekodieren begrenzte Worker alle gewählten
+Bei segmentierter Verarbeitung dekodieren begrenzte Worker alle gewählten
 Abschnitte in WAV mit Zielkanälen und Zielabtastrate. Ein concat-Analyseprozess
 liest sie der Reihe nach; er öffnet keinen Filtergraphen mit allen Quellen.
 Dieser zusätzliche vollständige Dekodier- und Analysepass braucht Laufzeit und

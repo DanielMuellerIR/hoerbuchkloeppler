@@ -2,6 +2,14 @@ import Foundation
 import AVFoundation
 
 public struct AudioFile: Identifiable, Equatable, Sendable {
+    // Nur eine echte Analyse kann belegen, dass am Ende kein Schnitt fehlt.
+    // Abschnittszeiten aus einer Projektdatei allein reichen dafür nicht aus.
+    struct SourceExtent: Equatable, Sendable {
+        let duration: TimeInterval
+        let identity: FileSystemIdentity
+    }
+    var sourceExtent: SourceExtent?
+
     public var id = UUID()
     /// Physische Lese-URL: die reguläre Datei, aus der AVFoundation und ffmpeg
     /// lesen. Bei einem Symlink ist das dessen aufgelöstes Ziel.

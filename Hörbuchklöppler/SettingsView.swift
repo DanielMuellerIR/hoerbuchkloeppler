@@ -63,15 +63,15 @@ struct SettingsView: View {
                     }
                     Toggle("Paralleles Kodieren und Stream Copy", isOn: $session.settings.useParallelEncoding)
                     Text(session.settings.useParallelEncoding
-                         ? "Performance: Kapitel einzeln als AAC kodieren, dann ohne erneute Kodierung verbinden. Weniger temporärer Speicher; AAC-Padding kann Übergänge verschieben."
-                         : "Standard: Abschnitte als WAV vorbereiten, danach einmal durchgehend als AAC kodieren. Mehr temporärer Speicher; geeignet für durchgehende Musik.")
+                         ? "Eine ganze Datei wird direkt kodiert. Sonst werden Kapitel parallel kodiert und verbunden. AAC-Padding kann Übergänge verschieben."
+                         : "Eine ganze Datei wird direkt kodiert. Sonst werden Abschnitte als WAV vorbereitet und durchgehend kodiert. Das braucht mehr Speicher.")
                         .font(.caption)
                 }
 
                 Section(header: Text("Lautheit pro Buch")) {
                     Toggle("Lautheit analysieren", isOn: $session.settings.analyzeLoudness)
                     Toggle("Auf −18 LUFS angleichen", isOn: $session.settings.normalizeLoudness)
-                    Text("Zusätzlicher vollständiger Dekodier- und Analysepass mit WAV-Zwischenbestand. Ein gemeinsamer Pegel für alle Kapitel und Split-Dateien; Spitzenbegrenzung auf −1 dBTP kann das Ziel verhindern. Dynamik bleibt erhalten. Standardmäßig aus.")
+                    Text("Die Messung liest das ganze Buch einmal zusätzlich. Bei der Direktkodierung entfallen temporäre WAV-Dateien. Die Angleichung erhält die Dynamik aller Kapitel und Teile. Die Grenze von −1 dBTP kann das Ziel verhindern.")
                         .font(.caption)
                 }
 

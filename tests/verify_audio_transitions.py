@@ -117,6 +117,68 @@ def find_audio_starts(samples):
     raise AssertionError(f"Nicht alle Kapiteltöne im Export erkannt: {starts}")
 
 
+def verify_optimized(output):
+    info = subprocess.check_output(["/usr/bin/afinfo", output], text=True, timeout=30)
+    assert "optimized" in info.splitlines(), (output, info)
+
+
+def decode_audio(path):
+    decoded = subprocess.check_output(
+        [
+            FFMPEG, "-nostdin", "-v", "error", "-xerror", "-i", path,
+            "-map", "0:a:0", "-f", "s16le", "-",
+        ],
+        timeout=30,
+    )
+    return array.array("h", decoded)
+
+
+def verify_m4a(root, expected_starts, report):
+    source = root / "Buch.m4a"
+    subprocess.run(
+        [
+            FFMPEG, "-nostdin", "-v", "error", "-i", root / "standard.m4b",
+            "-map", "0:a:0", "-map_chapters", "0", "-c:a", "copy", source,
+        ],
+        check=True,
+        timeout=30,
+    )
+    assert len(read_chapter_marks(source)) == 3
+    args = [CLI, "--file", source, "--format", "json"]
+    inspection = json.loads(subprocess.check_output([*args, "--inspect"], timeout=30))
+    titles = [chapter["title"] for chapter in inspection["chapters"]]
+    assert titles == ["Kapitel 1", "Kapitel 2", "Kapitel 3"], titles
+
+    original = decode_audio(source)
+    for mode in ("standard", "parallel"):
+        output = root / f"erneut-{mode}.m4b"
+        result = subprocess.run(
+            [*args, "--mode", mode, "--output", output, "--samplerate", str(SAMPLE_RATE)],
+            capture_output=True,
+            check=True,
+            timeout=30,
+        )
+        assert json.loads(result.stdout.splitlines()[-1])["success"]
+        verify_optimized(output)
+        marks = read_chapter_marks(output)
+        samples = decode_audio(output)
+        starts = find_audio_starts(samples)
+        assert len(marks) == len(expected_starts), marks
+        # Ein durchgehender Encode hat nur einmal AAC-Padding, auch im Parallelmodus.
+        assert abs(len(samples) - len(original)) <= 2048, (mode, len(samples))
+        for mark, actual, expected in zip(marks, starts, expected_starts):
+            assert abs(mark - expected) <= 0.0011, marks
+            assert abs(actual - expected) <= 2048 / SAMPLE_RATE, (mode, starts)
+        report.append(
+            {
+                "mode": f"m4a-{mode}",
+                "decodedSeconds": len(samples) / SAMPLE_RATE,
+                "audioStarts": starts,
+                "chapterMarks": marks,
+            }
+        )
+
+
 def verify(root):
     assert FFMPEG.exists(), (
         f"ffmpeg fehlt: {FFMPEG}. Vorher ./build.sh --deps-only ausführen."
@@ -149,23 +211,8 @@ def verify(root):
             timeout=30,
         )
         assert json.loads(result.stdout.splitlines()[-1])["success"]
-        decoded = subprocess.check_output(
-            [
-                FFMPEG,
-                "-nostdin",
-                "-v",
-                "error",
-                "-i",
-                output,
-                "-map",
-                "0:a:0",
-                "-f",
-                "s16le",
-                "-",
-            ],
-            timeout=30,
-        )
-        samples = array.array("h", decoded)
+        verify_optimized(output)
+        samples = decode_audio(output)
         audio_starts = find_audio_starts(samples)
         marks = read_chapter_marks(output)
         assert len(marks) == len(expected_starts), (mode, marks)
@@ -200,6 +247,7 @@ def verify(root):
                 "chapterMarks": marks,
             }
         )
+    verify_m4a(root, expected_starts, report)
     (root / "report.json").write_text(json.dumps(report, indent=2))
     print(json.dumps(report, indent=2))
 

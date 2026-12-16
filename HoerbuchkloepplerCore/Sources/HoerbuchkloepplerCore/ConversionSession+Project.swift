@@ -110,6 +110,9 @@ extension ConversionSession {
         refreshProjectSourceIssues()
     }
 
+    /// Lädt synchron nur das Projekt und prüft die Dateibindungen. Für die
+    /// zusätzliche Dauerprüfung und Direktkodierung nutzen App und CLI
+    /// `openProjectAsync(from:)`.
     public func openProject(from url: URL) throws {
         guard !isConverting else { throw ProjectError.invalid("Während einer Konvertierung kann kein Projekt geöffnet werden.") }
         projectOperation = UUID()
@@ -154,6 +157,37 @@ extension ConversionSession {
         recordProjectSourceIssues(issues, for: bindings)
     }
 
+    /// Abschnittszeiten aus dem Projekt belegen weder die Gesamtdauer noch
+    /// eine intakte MP4-Zeitachse. Jede betroffene Quelle nur einmal prüfen.
+    private nonisolated static func checkProjectDurations(
+        _ sections: [AudioFile], workers: Int
+    ) async throws -> [AudioFile] {
+        var seen = Set<URL>()
+        let sources = sections.compactMap { section -> FoundFile? in
+            guard seen.insert(section.url).inserted else { return nil }
+            return FoundFile(source: section.sourceURL, resolved: section.url)
+        }
+        let candidates = sources.count == 1 ? sources : sources.filter(\.isChapterContainer)
+        guard !candidates.isEmpty else { return sections }
+        let service = AudioImportService()
+        service.workerLimit = workers
+        guard let results = await service.orderedMap(candidates, shouldCancel: { false }, operation: {
+            await service.analyze($0)
+        }) else { throw CancellationError() }
+        var files = sections
+        for result in results {
+            switch result {
+            case .success(let analysis) where sources.count == 1:
+                for index in files.indices { files[index].sourceExtent = analysis.file.sourceExtent }
+            case .failure(let failure) where failure.reason == .durationOverflow:
+                throw ProjectError.invalid(failure.logMessage)
+            case .cancelled: throw CancellationError()
+            default: break
+            }
+        }
+        return files
+    }
+
     public func openProjectAsync(from url: URL) async throws {
         try Task.checkCancellation()
         guard !isConverting else { throw ProjectError.invalid("Während einer Konvertierung kann kein Projekt geöffnet werden.") }
@@ -165,13 +199,17 @@ extension ConversionSession {
         let previousCoverPath = coverPath
         let previousCoverSuppressed = isCoverSuppressed
         let fingerprints = projectFingerprints
-        let (project, files, bindings, issues, artwork) = try await performFileIO {
+        let (project, sections, bindings, issues, artwork) = try await performFileIO {
             let project = try AudiobookProject.read(from: url)
             let bindings = Self.projectBindings(in: project, at: url)
             let files = Self.audioFiles(in: project, bindings: bindings)
             let issues = try Self.sourceIssues(bindings, files: files, fingerprints: fingerprints)
             return (project, files, bindings, issues, Self.projectArtwork(project))
         }
+        try Task.checkCancellation()
+        let files = issues.isEmpty
+            ? try await Self.checkProjectDurations(sections, workers: project.settings.importWorkerLimit)
+            : sections
         try Task.checkCancellation()
         // Ein zwischenzeitlicher Import oder ein neueres Öffnen hat diesen
         // Vorgang ersetzt. Das still zu schlucken hieße: Das Projekt öffnet

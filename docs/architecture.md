@@ -141,6 +141,8 @@ Details zum Speicherformat und zu Bearbeitungsgrenzen: [Projekte](projects.md).
 
 `AudioImportService.swift` besitzt die gebündelte AVFoundation-Analyse,
 Dateiidentität, Metadaten-/Artwork-Snapshots, begrenzte Tasks und Analysezähler.
+`AACDurationCheck.swift` prüft bei AAC in MP4-Containern, ob die Paketanzahl
+auf einen Überlauf der gemeldeten Dauer hinweist.
 `FFmpegArguments.swift` baut Slice-/Encoding-Argumente.
 `LoudnessMeasurement.swift` wertet die buchweite Lautheit und den gemeinsamen
 linearen Pegel aus.

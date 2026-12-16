@@ -49,9 +49,10 @@ Musik und Hörspiel Stereo/192k/48000. Profile verändern nur diese drei Werte.
 Beim anschließenden Kanalwechsel bleibt die Bitrate erhalten, auch wenn sie
 nicht in der kurzen Vorschlagsliste des anderen Kanals steht.
 
-`ConversionPreview` berechnet die Schätzung aus dem tatsächlichen Split-Plan:
-WAV-Bedarf der größten gleichzeitig bearbeiteten Gruppe im Standardmodus;
-AAC-Segmente im Performance-Modus. Die Zielschätzung enthält 25 Prozent
+Bei Direktkodierung veranschlagt `ConversionPreview` 32 MiB für Steuerdateien
+und Cover. Bei segmentierter Verarbeitung berücksichtigt die Vorschau die
+größte Gruppe aus dem Split-Plan mit WAV-Dateien im Standardmodus oder
+AAC-Segmenten im Performance-Modus. Die Zielschätzung enthält 25 Prozent
 CVBR-/Containerreserve und 32 MiB Coverreserve je Ausgabe. Temp- und Zielbedarf
 sind bei gemeinsamem Volume zu addieren. Freier Platz ist eine Momentaufnahme,
 die Schätzung keine Garantie.

@@ -9,6 +9,38 @@ public struct ConversionPlan: Sendable {
     let outputDirectorySnapshots: [OutputDestinationSnapshot]
     let inputSnapshots: [String: OutputDestinationSnapshot]
 
+    /// Der letzte Abschnitt muss genau bis zum analysierten Dateiende reichen.
+    /// Bei einer gekürzten Auswahl, einem Split oder einem geänderten Snapshot
+    /// wäre der unbeschränkte Lesezugriff sonst länger als die geplante Ausgabe.
+    var directSource: URL? {
+        guard groups.count == 1, let files = groups.first, let first = files.first,
+              let extent = first.sourceExtent, inputSnapshots.count == 1,
+              case .existing(let planned) = inputSnapshots.values.first,
+              extent.identity.matchesContentSnapshot(planned) else { return nil }
+        var end = 0.0
+        for file in files {
+            guard file.url == first.url, file.sourceURL == first.sourceURL,
+                  file.sourceExtent == extent, file.duration > 0,
+                  abs(file.startTime - end) < 1e-8 else { return nil }
+            end = file.startTime + file.duration
+        }
+        return abs(end - extent.duration) < 1e-8 ? first.url : nil
+    }
+
+    /// Prüft jede tatsächliche Ausgabe. Ein einzelnes überlanges Kapitel
+    /// lässt sich auch bei aktivem Split nicht an einer Kapitelgrenze teilen.
+    public func durationWarnings(sampleRate: Int) -> [String] {
+        guard sampleRate > 0 else { return [] }
+        let limit = AACDurationCheck.wrapFrames / Double(sampleRate)
+        return zip(groups, outputURLs).compactMap { group, output in
+            guard group.reduce(0.0, { $0 + $1.duration }) >= limit else { return nil }
+            let hours = String(format: "%.2f", locale: Locale(identifier: "de_DE"), limit / 3600)
+            return "\(output.lastPathComponent) erreicht die 32-Bit-Grenze der MP4-Dauer "
+                + "(\(hours) Stunden bei \(sampleRate) Hz). Ältere Player können die Dauer falsch lesen. "
+                + "Bitte die maximale Ausgabedauer verkürzen und überlange Einzelkapitel teilen."
+        }
+    }
+
     /// Ziele, deren Verzeichniseintrag bei der Planung bereits existierte.
     /// Anders als `FileManager.fileExists` folgt diese Auskunft Symlinks nicht;
     /// deshalb verlangt auch ein gebrochener Ziel-Symlink eine Bestätigung.

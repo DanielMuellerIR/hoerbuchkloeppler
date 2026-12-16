@@ -95,3 +95,26 @@ extension ConversionSession {
         await finishImport(token)
     }
 }
+
+@MainActor
+func waitForConversion(
+    _ session: ConversionSession,
+    timeout: Duration = .seconds(30)
+) async -> Bool {
+    let deadline = ContinuousClock.now + timeout
+    while session.isConverting, ContinuousClock.now < deadline {
+        try? await Task.sleep(for: .milliseconds(20))
+    }
+    guard session.isConverting else { return true }
+
+    Issue.record("Konvertierung lief nach \(timeout) noch; Testlauf wird abgebrochen")
+    _ = FFmpegWrapper.cancelConversion(session: session)
+    let cleanupDeadline = ContinuousClock.now + .seconds(5)
+    while session.isConverting, ContinuousClock.now < cleanupDeadline {
+        try? await Task.sleep(for: .milliseconds(20))
+    }
+    if session.isConverting {
+        Issue.record("Abbruchbereinigung endete nicht innerhalb von 5 Sekunden")
+    }
+    return false
+}
