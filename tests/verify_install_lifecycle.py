@@ -13,11 +13,11 @@ from cli_temp import test_workspace
 
 REPO = Path(__file__).resolve().parents[1]
 APP_EXECUTABLE = "Hörbuchklöppler"
-REAL_TOOLS = {name: shutil.which(name) for name in ("ditto", "ps", "clang", "xcrun", "git", "swift")}
+REAL_TOOLS = {name: shutil.which(name) for name in ("ditto", "ps", "clang", "xcrun", "git", "swift", "rm")}
 assert all(REAL_TOOLS.values()), REAL_TOOLS
 
 WRAPPER = r'''#!/usr/bin/env python3
-import json, os, shutil, subprocess, sys
+import json, os, shutil, subprocess, sys, time
 from pathlib import Path
 name = Path(sys.argv[0]).name
 args = sys.argv[1:]
@@ -32,6 +32,16 @@ step = "destination" if target == destination or destination in target.parents e
 with open(os.environ["HK_INSTALL_LOG"], "a") as handle:
     handle.write(json.dumps({"tool": name, "args": args, "step": step}) + "\n")
 race = os.environ.get("HK_INSTALL_REPLACE_STEP")
+def wait_for_marker(marker):
+    path = Path(os.environ["HK_INSTALL_READY"]).with_name(marker)
+    for _ in range(1500):
+        if path.exists():
+            return
+        time.sleep(0.02)
+    sys.exit(31)
+def pause_cleanup():
+    Path(os.environ["HK_INSTALL_READY"]).with_name("cleaning").touch()
+    wait_for_marker("resume")
 def replace_destination():
     if destination.exists():
         saved = destination.parent / "InterferencePrevious.app"
@@ -50,7 +60,7 @@ if name == "swift":
             destination.parent.rename(saved)
             destination.parent.mkdir()
             (saved / destination.name).rename(destination)
-    if "--show-bin-path" in args and race == "after_installed_check":
+    if "--show-bin-path" in args and race in ("after_installed_check", "terminate_installation"):
         bin_dir = Path(subprocess.check_output([swift, *args], text=True).strip())
         wrapper_dir = Path(sys.argv[0]).parent
         (wrapper_dir / "real-install-bundle").symlink_to(bin_dir / "install-bundle")
@@ -59,9 +69,16 @@ if name == "swift":
     else:
         os.execv(swift, [name, *args])
 elif name == "install-bundle":
-    if args[1] == "cleanup":
+    if args[1] == "cleanup" and race == "after_installed_check":
         destination.rename(destination.with_name("InterferenceDisplaced.app"))
+    if args[1] == "rollback" and race == "terminate_installation":
+        pause_cleanup()
     os.execv(str(Path(sys.argv[0]).with_name("real-install-bundle")), [name, *args])
+elif name == "rm":
+    ready = Path(os.environ["HK_INSTALL_READY"])
+    if race == "terminate_notarize" and ready.exists() and ready.read_text().strip() in args:
+        pause_cleanup()
+    os.execv(os.environ["HK_INSTALL_REAL_RM"], [name, *args])
 elif name == "build.sh":
     shutil.copytree(os.environ["HK_INSTALL_TEMPLATE"], Path.cwd() / "Hörbuchklöppler.app")
     if os.environ.get("HK_INSTALL_REPLACE_STEP") == "build":
@@ -77,9 +94,8 @@ elif name == "sign-bundle.sh" or name == "git":
 elif name == "xcrun":
     if args[:2] == ["notarytool", "submit"]:
         if race == "terminate_notarize":
-            import time
             Path(os.environ["HK_INSTALL_READY"]).write_text(str(Path(args[2]).parent))
-            time.sleep(8)
+            wait_for_marker("signalled")
         print("status: Accepted (kontrolliertes Fixture)")
     if args[:2] == ["stapler", "validate"] and os.environ.get("HK_INSTALL_FAIL") == "stapler:" + step:
         sys.exit(27)
@@ -129,9 +145,8 @@ elif name in ("codesign", "spctl", "ffmpeg", "mediainfo"):
         print("Parallelstart blieb gesperrt.", file=sys.stderr)
         sys.exit(27)
     if name == "codesign" and step == "destination" and race == "terminate_installation":
-        import time
         Path(os.environ["HK_INSTALL_READY"]).touch()
-        time.sleep(8)
+        wait_for_marker("signalled")
         sys.exit(27)
     if name == "codesign" and step == "destination" and os.environ.get("HK_INSTALL_REPLACE_STEP") == "destination":
         replace_destination()
@@ -201,7 +216,7 @@ def run_case(root, executable, name, *, existing=True, arguments=(), failure=Non
         path = workspace / tool
         path.write_text(WRAPPER)
         path.chmod(0o755)
-    for tool in ("git", "xcrun", "codesign", "spctl", "ditto", "ps", "swift"):
+    for tool in ("git", "xcrun", "codesign", "spctl", "ditto", "ps", "swift", "rm"):
         path = wrappers / tool
         path.write_text(WRAPPER)
         path.chmod(0o755)
@@ -260,6 +275,24 @@ def run_case(root, executable, name, *, existing=True, arguments=(), failure=Non
                         time.sleep(0.02)
                     assert (case / "ready").exists(), "Abbruchpunkt wurde nicht erreicht"
                     installer.terminate()
+                    (case / "signalled").touch()
+                    try:
+                        deadline = time.monotonic() + 30
+                        while installer.poll() is None and not (case / "cleaning").exists() and time.monotonic() < deadline:
+                            time.sleep(0.02)
+                        assert (case / "cleaning").exists(), "Bereinigung wurde nicht erreicht"
+                        second_env = dict(env, HK_INSTALL_REPLACE_STEP="", HK_INSTALL_LOG=str(case / "second.jsonl"))
+                        # Für den Ziel-Lock einen anderen Arbeitsordner nutzen.
+                        second_script = workspace / "install.sh"
+                        if race == "terminate_installation":
+                            second_workspace = case / "second-workspace"
+                            shutil.copytree(workspace, second_workspace, symlinks=True, ignore=shutil.ignore_patterns("*.app"))
+                            second_script = second_workspace / "install.sh"
+                        second = subprocess.run(["bash", str(second_script), *arguments], env=second_env,
+                                                capture_output=True, text=True, timeout=25)
+                        assert second.returncode != 0 and "läuft bereits" in second.stderr, second.stderr
+                    finally:
+                        (case / "resume").touch()
                 stdout, stderr = installer.communicate(timeout=90)
             except subprocess.TimeoutExpired as timeout:
                 try:

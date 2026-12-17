@@ -188,7 +188,7 @@ extension ConversionSession {
         return files
     }
 
-    public func openProjectAsync(from url: URL) async throws {
+    public func openProjectAsync(from url: URL, importWorkerLimit: Int? = nil) async throws {
         try Task.checkCancellation()
         guard !isConverting else { throw ProjectError.invalid("Während einer Konvertierung kann kein Projekt geöffnet werden.") }
         let operation = UUID(); projectOperation = operation
@@ -208,7 +208,7 @@ extension ConversionSession {
         }
         try Task.checkCancellation()
         let files = issues.isEmpty
-            ? try await Self.checkProjectDurations(sections, workers: project.settings.importWorkerLimit)
+            ? try await Self.checkProjectDurations(sections, workers: importWorkerLimit ?? project.settings.importWorkerLimit)
             : sections
         try Task.checkCancellation()
         // Ein zwischenzeitlicher Import oder ein neueres Öffnen hat diesen
@@ -301,9 +301,46 @@ extension ConversionSession {
             return
         }
         let fingerprints = projectFingerprints
-        let issues = try await performFileIO {
+        var issues = try await performFileIO {
             try Self.sourceIssues(bindings, files: files, fingerprints: fingerprints,
                 policy: policy, plannedInputs: plan?.inputSnapshots)
+        }
+        if policy == .verifyCurrent {
+            // Prüfe erreichbare Quellen auch dann, wenn andere Kapitel noch ein
+            // Bindungsproblem haben und vor dem Export entfernt werden können.
+            let blocked = Set(issues.map(\.id))
+            var seen = Set<URL>()
+            let candidates = files.compactMap { file -> (FoundFile, FileSystemIdentity)? in
+                guard let binding = bindings[file.id], !blocked.contains(binding.id) else { return nil }
+                let source = FoundFile(source: file.sourceURL, resolved: file.url)
+                guard source.isChapterContainer, seen.insert(source.readURL).inserted,
+                      case .unchanged(let identity) = fingerprints.verify(source.readURL,
+                          expectedSHA256: binding.content.sha256, policy: .cachedOnly),
+                      !fingerprints.hasCheckedDuration(at: source.readURL, identity: identity)
+                else { return nil }
+                return (source, identity)
+            }
+            if !candidates.isEmpty {
+                let service = AudioImportService()
+                service.workerLimit = settings.importWorkerLimit
+                guard let results = await service.orderedMap(candidates.map { $0.0 },
+                    shouldCancel: { false }, operation: { source -> Result<Bool, any Error> in
+                        do { return .success(try await AACDurationCheck.hasLikelyOverflow(at: source.readURL)) }
+                        catch { return .failure(error) }
+                    })
+                else { throw CancellationError() }
+                for ((source, identity), result) in zip(candidates, results) {
+                    guard ImportSourceIdentity(followingSymlink: source.readURL) == identity else { continue }
+                    if try result.get() {
+                        throw ProjectError.invalid(AudioImportFailure(
+                            sourceURL: source.source, reason: .durationOverflow).logMessage)
+                    }
+                    fingerprints.recordCheckedDuration(at: source.readURL, identity: identity)
+                }
+                issues = try await performFileIO {
+                    try Self.sourceIssues(bindings, files: files, fingerprints: fingerprints, policy: .cachedOnly)
+                }
+            }
         }
         try Task.checkCancellation()
         guard projectOperation == operation, files == audioFiles,
@@ -497,7 +534,15 @@ extension ConversionSession {
                     guard case .existing(let planned) = inputs[FileSystemEntry.canonicalPath(readURL)] else { return false }
                     return planned.matchesContentSnapshot(identity)
                 } ?? true
-                guard !matchesPlan else { return nil }
+                if matchesPlan {
+                    if plannedInputs != nil,
+                       FoundFile(source: visible, resolved: readURL).isChapterContainer,
+                       !fingerprints.hasCheckedDuration(at: readURL, identity: identity) {
+                        return ProjectSourceIssue(id: binding.id, path: visible.path,
+                            reason: "Dauer der Projektquelle muss vor dem Export asynchron geprüft werden")
+                    }
+                    return nil
+                }
                 reason = "Quelle wurde verändert"
             case .changed: reason = "Quelle wurde verändert"
             case .unreadable: reason = "Quelle fehlt oder ist nicht lesbar"

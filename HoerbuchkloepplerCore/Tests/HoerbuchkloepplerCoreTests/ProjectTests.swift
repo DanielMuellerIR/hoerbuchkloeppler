@@ -290,6 +290,56 @@ struct ProjectTests {
         #expect(reopened.projectSourceIssues.first?.reason == "Quelle wurde verändert")
     }
 
+    @Test("Synchron geöffnetes Projekt prüft die verbleibende AAC-Quelle vor dem Export")
+    func syncOpenRequiresDurationVerificationAfterRemovingMissingSource() async throws {
+        let root = try directory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let source = root.appendingPathComponent("Quelle.m4a")
+        let missing = root.appendingPathComponent("Fehlt.wav")
+        let ffmpeg = try #require(ToolLocator.binaryURL(name: "ffmpeg"))
+        let result = ProcessRunner.capture(
+            executableURL: ffmpeg,
+            arguments: ["-nostdin", "-v", "error", "-f", "lavfi", "-i", "sine=duration=1",
+                        "-c:a", "aac", source.path],
+            timeout: 15
+        )
+        guard case .completed(0, _) = result else {
+            Issue.record("M4A-Fixture konnte nicht erzeugt werden: \(result)")
+            return
+        }
+        try Data([1]).write(to: missing)
+        let original = ConversionSession(settings: AudioSettings())
+        original.audioFiles = [
+            AudioFile(url: source, startTime: 0, duration: 1, chapterTitle: "Eins"),
+            AudioFile(url: missing, startTime: 0, duration: 1, chapterTitle: "Zwei"),
+        ]
+        let projectURL = root.appendingPathComponent("Buch.hkproject")
+        try original.saveProject(to: projectURL)
+        try FileManager.default.removeItem(at: missing)
+
+        let reopened = ConversionSession(settings: AudioSettings())
+        try reopened.openProject(from: projectURL)
+        #expect(reopened.projectSourceIssues.count == 1)
+        reopened.removeChapter(id: try #require(reopened.audioFiles.last).id)
+        #expect(reopened.projectSourceIssues.isEmpty)
+
+        // Der Zielordner verhindert nach erfolgreicher Quellenprüfung den Werkzeugstart.
+        let plan = FFmpegWrapper.makeConversionPlan(files: reopened.audioFiles, outputURL: root, maxDurationHours: nil)
+        #expect(FFmpegWrapper.convert(session: reopened, plan: plan) ==
+            .rejected("Projektquellen fehlen oder wurden verändert."))
+        #expect(reopened.projectSourceIssues.first?.reason ==
+            "Dauer der Projektquelle muss vor dem Export asynchron geprüft werden")
+
+        try await reopened.verifyProjectSources()
+        let directoryError = ConversionOutputError.destinationIsDirectory(root).localizedDescription
+        #expect(FFmpegWrapper.startVerifiedConversion(session: reopened, plan: plan) == .rejected(directoryError))
+
+        try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: 100)],
+            ofItemAtPath: source.path)
+        #expect(FFmpegWrapper.startVerifiedConversion(session: reopened, plan: plan) ==
+            .rejected("Projektquellen fehlen oder wurden verändert."))
+    }
+
     @Test("Verifizierter Export bindet die Projektquelle an die geplante Dateiidentität")
     func projectSourceMustMatchPlannedSnapshot() throws {
         let root = try directory(); defer { try? FileManager.default.removeItem(at: root) }

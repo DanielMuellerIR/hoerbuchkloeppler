@@ -23,11 +23,15 @@ jobs:
           persist-credentials: false
       - name: Swift, CLI und Lifecycle prüfen
         run: ./tests/run.sh
-      - name: App ohne Signierung bauen
+      - name: Release-App und eingebettetes FFmpeg prüfen
         run: |
-          xcodebuild -project "Hörbuchklöppler.xcodeproj" -scheme "Hörbuchklöppler" \
-            -destination 'platform=macOS' -configuration Debug \
-            -derivedDataPath "$RUNNER_TEMP/Hoerbuchkloeppler" CODE_SIGNING_ALLOWED=NO build
+          ./build.sh
+          app="Hörbuchklöppler.app"
+          arch="$(uname -m)"
+          ffmpeg="$(find "$app/Contents/Resources" -type f -name ffmpeg -print -quit)"
+          test -n "$ffmpeg"
+          test "$(lipo -archs "$app/Contents/MacOS/Hörbuchklöppler")" = "$arch"
+          test "$(lipo -archs "$ffmpeg")" = "$arch"
       - name: Python-Prüfskripte prüfen
         run: |
           python3 -m venv "$RUNNER_TEMP/python"

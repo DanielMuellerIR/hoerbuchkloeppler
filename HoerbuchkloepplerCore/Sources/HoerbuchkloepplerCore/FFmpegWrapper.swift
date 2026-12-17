@@ -502,6 +502,8 @@ public enum FFmpegWrapper {
         session.embeddedCoverData
     }
 
+    /// Für Projektquellen in MP4-Containern zuerst `verifyProjectSources()`
+    /// ausführen oder den asynchronen Einstieg `convertAsync` verwenden.
     @MainActor
     @discardableResult
     public static func convert(

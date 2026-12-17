@@ -92,7 +92,9 @@ struct CLIExecution {
         try throwIfInterrupted()
         let analyzeArtwork = options.cover == nil && !options.noCover
         if options.project != nil {
-            try await prepareProject { try await session.openProjectAsync(from: sourceURL) }
+            try await prepareProject {
+                try await session.openProjectAsync(from: sourceURL, importWorkerLimit: options.importWorkers)
+            }
             // Die Projektübernahme beendet den Import-Kontext und ersetzt die
             // Einstellungen. Die Quellenprüfung braucht einen neuen Kontext.
             session.beginPreparation()

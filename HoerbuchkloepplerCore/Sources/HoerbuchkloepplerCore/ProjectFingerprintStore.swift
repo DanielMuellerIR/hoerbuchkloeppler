@@ -14,6 +14,16 @@ final class ProjectFingerprintStore: Sendable {
 
     private let entries = OSAllocatedUnfairLock(initialState: [URL: (identity: FileSystemIdentity, sha256: String)]())
 
+    private let checkedDurations = OSAllocatedUnfairLock(initialState: [URL: FileSystemIdentity]())
+
+    func hasCheckedDuration(at url: URL, identity: FileSystemIdentity) -> Bool {
+        checkedDurations.withLock { $0[url.standardizedFileURL] == identity }
+    }
+
+    func recordCheckedDuration(at url: URL, identity: FileSystemIdentity) {
+        checkedDurations.withLock { $0[url.standardizedFileURL] = identity }
+    }
+
     func fingerprint(_ url: URL) throws -> String {
         guard let identity = readableIdentity(at: url) else {
             throw ProjectError.invalid("Quelle fehlt: \(url.lastPathComponent)")

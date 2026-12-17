@@ -95,9 +95,12 @@ final class AudioImportService: Sendable {
                 guard seconds.isFinite, seconds > 0 else {
                     return .failure(AudioImportFailure(sourceURL: file.source, reason: .unreadableDuration))
                 }
-                if file.isChapterContainer,
-                   AACDurationCheck.hasLikelyOverflow(at: file.readURL, reportedSeconds: seconds) {
-                    return .failure(AudioImportFailure(sourceURL: file.source, reason: .durationOverflow))
+                if file.isChapterContainer {
+                    let audioDuration = try await audioTrack.load(.timeRange).duration
+                    if AACDurationCheck.hasLikelyOverflow(at: file.readURL,
+                        reportedSeconds: CMTimeGetSeconds(audioDuration)) {
+                        return .failure(AudioImportFailure(sourceURL: file.source, reason: .durationOverflow))
+                    }
                 }
                 let title = await AudioFile.findRobustTag(for: "title", in: metadata)
                     ?? file.source.deletingPathExtension().lastPathComponent

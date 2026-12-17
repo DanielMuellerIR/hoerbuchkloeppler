@@ -82,7 +82,13 @@ elif name == "hdiutil":
         if failure in ("terminate_mediainfo", "parallel_build"):
             import time
             Path(os.environ["HK_BUILD_READY"]).touch()
-            time.sleep(8)
+            ready = Path(os.environ["HK_BUILD_READY"])
+            for _ in range(750):
+                if ready.with_name("signalled").exists():
+                    break
+                time.sleep(0.02)
+            else:
+                sys.exit(31)
         fail("attach_partial")
     elif args[0] == "info":
         if failure in ("info", "info_detached") and "mount" in state:
@@ -90,6 +96,16 @@ elif name == "hdiutil":
         if state["active"]:
             print(f"/dev/disk99s1\tApple_HFS\t{state['mount']}")
     elif args[0] == "detach":
+        if failure in ("terminate_mediainfo", "parallel_build"):
+            import time
+            ready = Path(os.environ["HK_BUILD_READY"])
+            ready.with_name("cleaning").touch()
+            for _ in range(750):
+                if ready.with_name("resume").exists():
+                    break
+                time.sleep(0.02)
+            else:
+                sys.exit(31)
         state["detaches"] += 1
         save()
         if failure in ("detach", "info"):
@@ -192,8 +208,21 @@ def run_case(root, name, helper_dir, *, arguments=(), failure=None, cached=True,
                     assert "läuft bereits" in second.stderr, second.stderr
                     assert not second_log.exists(), second_log.read_text()
                 builder.terminate()
+                (case / "signalled").touch()
+                deadline = time.monotonic() + 15
+                while builder.poll() is None and not (case / "cleaning").exists() and time.monotonic() < deadline:
+                    time.sleep(0.02)
+                assert (case / "cleaning").exists(), (name, "DMG-Bereinigung wurde nicht erreicht")
+                second_log = case / "calls-cleaning.jsonl"
+                second_env = dict(env, HK_BUILD_LOG=str(second_log), HK_BUILD_FAIL="")
+                second = subprocess.run(command, env=second_env, capture_output=True, text=True, timeout=15)
+                assert second.returncode != 0 and "läuft bereits" in second.stderr, second.stderr
+                assert not second_log.exists()
+                (case / "resume").touch()
                 stdout, stderr = builder.communicate(timeout=15)
             finally:
+                (case / "signalled").touch()
+                (case / "resume").touch()
                 if builder.poll() is None:
                     builder.kill()
                     builder.wait(timeout=10)
