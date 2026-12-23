@@ -115,6 +115,12 @@ eingebettetes Cover (`-disposition:v attached_pic`; auch reines
 eingebettetes Artwork via `resolveCoverInputPath`), Metadaten title/artist/genre
 sowie `album=title` (Hörbuch-Konvention: das Buch als „Album" der Kapitel).
 
+**Kapitelzahl bei M4B-Sammelbänden gegen die Quelle prüfen (Befund 2026-12-21):**
+Bei einem knapp 37-stündigen M4B-Sammelband wurden 302 Kapitel still auf eines
+reduziert. Nach der Konvertierung von Sammelbänden deshalb die Kapitelanzahl gegen
+das Original prüfen; verlorene Kapitelmarken lassen sich ohne Neukodierung aus dem
+Original in die komprimierte M4B zurückübertragen.
+
 ### MP4-Index vor den Audiodaten
 
 Der finale Mux schreibt über den exklusiv geöffneten Staging-Deskriptor.
