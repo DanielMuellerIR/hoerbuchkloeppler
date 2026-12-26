@@ -5,6 +5,8 @@
 Hörbuchklöppler baut aus Audiodateien ein `.m4b`-Hörbuch mit Kapiteln, Cover
 und Metadaten.
 
+![Hauptfenster mit Cover, Metadaten und den zehn Kapiteln von „Das letzte Licht“](docs/screenshots/main-de.png)
+
 Die macOS-App und das Kommandozeilenprogramm `kloeppler` lesen MP3, M4A,
 M4B, MP4, WAV und FLAC. Beide übernehmen eingebettete Kapitel aus M4A,
 M4B und MP4. Der MP4-Index steht am Anfang der Ausgabedatei, damit Player
@@ -25,6 +27,10 @@ Die Aufnahme *Wunder über Wunder* stammt aus LibriVox'
 
 Für Musik oder Hörspiele kannst du Bitrate und Abtastrate erhöhen und
 Stereo wählen.
+
+<p align="center">
+  <img src="docs/screenshots/settings-de.png" width="450" alt="Audioeinstellungen mit Mono, 48 kbit/s und 32 kHz">
+</p>
 
 ## Kapitel bearbeiten und Projekt speichern
 
@@ -155,6 +161,8 @@ die Ausgabe aufteilst, gilt der gewählte Modus.
 Beide Modi nutzen Apples AAC-Encoder AudioToolbox mit begrenzter variabler
 Bitrate. Die optionale Lautheitsanalyse braucht nur bei der Verarbeitung
 in Abschnitten temporäre WAV-Dateien.
+
+![Konvertierungsprotokoll mit dem Fortschritt für jedes Kapitel und das gesamte Hörbuch beim parallelen Kodieren](docs/screenshots/conversion-de.png)
 
 Bei Verdacht auf einen 32-Bit-Überlauf der AAC-Dauer stoppt der Import,
 damit kein gekürztes Hörbuch entsteht. Bei der Ausgabe warnen App und CLI,

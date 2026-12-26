@@ -5,6 +5,8 @@
 Hörbuchklöppler turns audio files into a chaptered `.m4b` audiobook with
 cover art and metadata.
 
+![Main window showing the cover, metadata and ten chapters of The Last Light](docs/screenshots/main-en.png)
+
 The macOS app and the `kloeppler` command-line tool read MP3, M4A, M4B,
 MP4, WAV and FLAC files. Both preserve embedded chapters from M4A, M4B
 and MP4 files. The MP4 index sits at the start of the output file so
@@ -23,6 +25,10 @@ Wunder* from LibriVox's [Sammlung deutscher Gedichte 018](https://archive.org/de
 
 For music or dramatized recordings, you can increase the bitrate and
 sample rate and use stereo.
+
+<p align="center">
+  <img src="docs/screenshots/settings-en.png" width="450" alt="Audio encoding settings with mono selected at 48 kbit/s and 32 kHz">
+</p>
 
 ## Edit chapters and save a project
 
@@ -144,6 +150,8 @@ audio, reorder chapters, combine sources or split the output across files.
 
 Both modes use Apple's AudioToolbox AAC encoder with constrained variable
 bitrate. Loudness analysis only needs temporary WAV files for segmented audio.
+
+![Conversion log showing progress for each chapter and the whole audiobook during parallel encoding](docs/screenshots/conversion-en.png)
 
 Import stops if the AAC packet count indicates a 32-bit duration overflow
 that could cut off audio. The app and CLI warn when older players may
