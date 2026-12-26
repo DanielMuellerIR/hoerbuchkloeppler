@@ -14,6 +14,16 @@ struct OutputLeaseTests {
             raise SystemExit(9)
         """
 
+    private func probeLock(_ path: String) -> CapturedProcessResult {
+        // Auf dem Intel-Runner kann schon der Start von Python länger als zwei
+        // Sekunden dauern. Die Sperrprobe selbst bleibt durch LOCK_NB nichtblockierend.
+        ProcessRunner.capture(
+            executableURL: URL(fileURLWithPath: "/usr/bin/python3"),
+            arguments: ["-I", "-S", "-c", tryExclusiveLock, path],
+            timeout: 15
+        )
+    }
+
     @Test("Nur ein Lauf kann dasselbe Ziel reservieren")
     func outputLeaseIsExclusiveWithinProcess() throws {
         let directory = try makeTestDirectory()
@@ -69,27 +79,17 @@ struct OutputLeaseTests {
         let output = directory.appendingPathComponent("Buch.m4b")
         var lease: OutputLeaseSet? = try OutputLeases.acquire(for: [output])
         let lockPath = OutputLeases.outputLockURL(for: output).path
-        let blocked = withExtendedLifetime(lease) {
-            ProcessRunner.capture(
-                executableURL: URL(fileURLWithPath: "/usr/bin/python3"),
-                arguments: ["-c", tryExclusiveLock, lockPath],
-                timeout: 2
-            )
-        }
+        let blocked = withExtendedLifetime(lease) { probeLock(lockPath) }
         guard case .completed(let blockedStatus, _) = blocked else {
-            Issue.record("Zweiter Prozess lieferte keinen Exit-Status")
+            Issue.record("Sperrprobe bei gehaltenem Ziel: \(blocked)")
             return
         }
         #expect(blockedStatus == 9)
 
         lease = nil
-        let available = ProcessRunner.capture(
-            executableURL: URL(fileURLWithPath: "/usr/bin/python3"),
-            arguments: ["-c", tryExclusiveLock, lockPath],
-            timeout: 2
-        )
+        let available = probeLock(lockPath)
         guard case .completed(let availableStatus, _) = available else {
-            Issue.record("Zweiter Prozess lieferte nach Freigabe keinen Exit-Status")
+            Issue.record("Sperrprobe nach Freigabe: \(available)")
             return
         }
         #expect(availableStatus == 0)
@@ -119,11 +119,9 @@ struct OutputLeaseTests {
         withExtendedLifetime(lease) {
             #expect(throws: ConversionOutputError.self) { _ = try OutputLeases.acquire(for: [output]) }
             for lock in [legacyLock, currentLock] {
-                let result = ProcessRunner.capture(executableURL: URL(fileURLWithPath: "/usr/bin/python3"),
-                    arguments: ["-c", tryExclusiveLock, lock.path],
-                    timeout: 2)
+                let result = probeLock(lock.path)
                 guard case .completed(let status, _) = result else {
-                    Issue.record("Zweiter Prozess lieferte keinen Exit-Status")
+                    Issue.record("Sperrprobe nach Symlink-Tausch: \(result)")
                     continue
                 }
                 #expect(status == 9)
