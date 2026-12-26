@@ -7,10 +7,10 @@ struct MetadataSelectionView: View {
 
     var body: some View {
         VStack(spacing: 20) {
-            Text("Metadaten vervollständigen")
+            Text(L10n.text("Complete Metadata"))
                 .font(.headline)
 
-            Text("Wählen Sie einen gefundenen Wert oder tragen Sie die Metadaten manuell ein.")
+            Text(L10n.text("Choose a value from the tags or enter the metadata yourself."))
                 .font(.subheadline).foregroundColor(.secondary)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal)
@@ -18,22 +18,22 @@ struct MetadataSelectionView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("Hörbuch Titel").font(.system(size: 14, weight: .bold))
-                        TextField("Titel manuell eingeben", text: $session.title).textFieldStyle(.roundedBorder)
+                        Text(L10n.text("Audiobook Title")).font(.system(size: 14, weight: .bold))
+                        TextField(L10n.text("Enter title"), text: $session.title).textFieldStyle(.roundedBorder)
                     }
-                    SelectionSection(label: "Gefundene Titel", candidates: session.titleCandidates) { session.title = $0 }
+                    SelectionSection(label: L10n.text("Suggested Titles"), candidates: session.titleCandidates) { session.title = $0 }
 
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("Autor").font(.system(size: 14, weight: .bold))
-                        TextField("Autor manuell eingeben", text: $session.author).textFieldStyle(.roundedBorder)
+                        Text(L10n.text("Author")).font(.system(size: 14, weight: .bold))
+                        TextField(L10n.text("Enter author"), text: $session.author).textFieldStyle(.roundedBorder)
                     }
-                    SelectionSection(label: "Gefundene Autoren", candidates: session.authorCandidates) { session.author = $0 }
+                    SelectionSection(label: L10n.text("Suggested Authors"), candidates: session.authorCandidates) { session.author = $0 }
                 }
                 .padding(.horizontal)
                 .padding(.vertical, 4)
             }
 
-            Button("Fertig") {
+            Button(L10n.text("Done")) {
                 dismiss()
             }
             .buttonStyle(.borderedProminent)
@@ -53,7 +53,7 @@ struct SelectionSection: View {
             Text(label).font(.system(size: 14, weight: .bold))
 
             if candidates.isEmpty {
-                Text("Keine passenden Tags gefunden").font(.caption).foregroundColor(.gray)
+                Text(L10n.text("No matching tags found")).font(.caption).foregroundColor(.gray)
             } else {
                 let grouped = Dictionary(grouping: candidates, by: \.type)
 
@@ -67,7 +67,7 @@ struct SelectionSection: View {
                                         .font(.system(size: 12))
                                         .fixedSize(horizontal: false, vertical: true)
                                         .frame(maxWidth: .infinity, alignment: .leading)
-                                    Button("Wählen") { onSelect(candidate.value) }
+                                    Button(L10n.text("Choose")) { onSelect(candidate.value) }
                                         .buttonStyle(.bordered)
                                         .controlSize(.small)
                                 }

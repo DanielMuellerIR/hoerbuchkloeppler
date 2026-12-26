@@ -11,12 +11,12 @@ private func openRegularFile(_ url: URL, label: String) throws -> (FileHandle, F
     }
     guard descriptor >= 0 else {
         let reason = String(cString: strerror(errno))
-        throw ProjectError.invalid("\(label) kann nicht gelesen werden: \(url.lastPathComponent) (\(reason))")
+        throw ProjectError.invalid(L10n.text("Couldn’t read \(label): \(url.lastPathComponent) (\(reason))"))
     }
     let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
     var information = stat()
     guard fstat(descriptor, &information) == 0, information.st_mode & S_IFMT == S_IFREG else {
-        throw ProjectError.invalid("\(label) ist keine reguläre Datei: \(url.lastPathComponent)")
+        throw ProjectError.invalid(L10n.text("\(label) is not a regular file: \(url.lastPathComponent)"))
     }
     return (handle, FileSystemIdentity(stat: information))
 }
@@ -25,7 +25,7 @@ private func openRegularFile(_ url: URL, label: String) throws -> (FileHandle, F
 public struct AudiobookProject: Codable, Sendable {
     public static let currentVersion = 1
     private static let maximumByteCount = 48 * 1024 * 1024
-    private static let tooLarge = ProjectError.invalid("Projektdatei überschreitet 48 MiB.")
+    private static let tooLarge = ProjectError.invalid(L10n.text("The project file exceeds 48 MiB."))
     public var formatVersion = currentVersion
     public var sources: [ProjectSource]
     public var sections: [ProjectSection]
@@ -82,7 +82,7 @@ public struct AudiobookProject: Codable, Sendable {
     public func write(to url: URL) throws {
         try validate()
         if !coverSuppressed, let coverData, CoverArtwork.thumbnail(from: coverData, maximumDimension: 2_000) == nil {
-            throw ProjectError.invalid("Coverdaten im Projekt enthalten kein lesbares Bild.")
+            throw ProjectError.invalid(L10n.text("The project cover data does not contain a readable image."))
         }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
@@ -95,10 +95,10 @@ public struct AudiobookProject: Codable, Sendable {
         let data = try readBoundedData(from: url)
         if let probe = try? JSONDecoder().decode(VersionProbe.self, from: data), probe.hasField {
             guard let declaredVersion = probe.declared else {
-                throw ProjectError.invalid("Projektversion ist keine Zahl; die Datei stammt aus einem anderen Format.")
+                throw ProjectError.invalid(L10n.text("The project version is not a number. The file uses a different format."))
             }
             guard declaredVersion == currentVersion else {
-                throw ProjectError.invalid("Projektversion \(declaredVersion) wird nicht unterstützt.")
+                throw ProjectError.invalid(L10n.text("Project version \(String(declaredVersion)) is not supported."))
             }
         }
         let project = try JSONDecoder().decode(Self.self, from: data)
@@ -108,7 +108,7 @@ public struct AudiobookProject: Codable, Sendable {
 
     private func validate() throws {
         guard formatVersion == Self.currentVersion else {
-            throw ProjectError.invalid("Projektversion \(formatVersion) wird nicht unterstützt.")
+            throw ProjectError.invalid(L10n.text("Project version \(String(formatVersion)) is not supported."))
         }
         let ids = Set(sources.map(\.id))
         guard ids.count == sources.count,
@@ -116,12 +116,12 @@ public struct AudiobookProject: Codable, Sendable {
               Set(sections.map(\.id)).count == sections.count,
               sections.allSatisfy({ ids.contains($0.sourceID) }),
               (coverData?.count ?? 0) <= CoverArtwork.maximumByteCount else {
-            throw ProjectError.invalid("Ungültige Quellen, Abschnitte oder Coverdaten im Projekt.")
+            throw ProjectError.invalid(L10n.text("Invalid sources, sections, or cover data in the project."))
         }
         // Die Vorschau verwendet 600 Ticks pro Sekunde. Double(Int64.max)
         // rundet auf den ersten unzulässigen Wert auf.
         let exclusiveLimit = Double(Int64.max)
-        let invalidTime = ProjectError.invalid("Kapitelzeiten oder Gesamtdauer des Projekts sind ungültig.")
+        let invalidTime = ProjectError.invalid(L10n.text("The project has invalid chapter times or total duration."))
         let placeholderURL = URL(fileURLWithPath: "/")
         var duration: Double = 0
         let files = try sections.map { section in
@@ -143,7 +143,7 @@ public struct AudiobookProject: Codable, Sendable {
     }
 
     private static func readBoundedData(from url: URL) throws -> Data {
-        let (handle, identity) = try openRegularFile(url, label: "Projektdatei")
+        let (handle, identity) = try openRegularFile(url, label: L10n.text("Project file"))
         defer { try? handle.close() }
         guard identity.size <= maximumByteCount else { throw tooLarge }
 
@@ -161,7 +161,7 @@ public struct AudiobookProject: Codable, Sendable {
         guard data.count == identity.size,
               fstat(handle.fileDescriptor, &after) == 0,
               identity == FileSystemIdentity(stat: after) else {
-            throw ProjectError.invalid("Projektdatei wurde beim Lesen verändert: \(url.lastPathComponent)")
+            throw ProjectError.invalid(L10n.text("The project file changed while it was being read: \(url.lastPathComponent)"))
         }
         return data
     }
@@ -170,7 +170,7 @@ public struct AudiobookProject: Codable, Sendable {
 public struct BookMetadata: Codable, Equatable, Sendable {
     public var title = ""
     public var author = ""
-    public var genre = "Hörbuch"
+    public var genre = L10n.text("Audiobook")
     public var narrator = ""
     public var series = ""
     public var volumeNumber = ""
@@ -247,10 +247,10 @@ public struct ProjectSource: Codable, Sendable {
     }
 
     static func fingerprintSnapshot(_ url: URL) throws -> (identity: FileSystemIdentity, sha256: String) {
-        let (handle, initialIdentity) = try openRegularFile(url, label: "Quelle")
+        let (handle, initialIdentity) = try openRegularFile(url, label: L10n.text("Source"))
         defer { try? handle.close() }
         var identity = initialIdentity
-        let changed = ProjectError.invalid("Quelle wurde während der Prüfung verändert: \(url.lastPathComponent)")
+        let changed = ProjectError.invalid(L10n.text("The source changed during verification: \(url.lastPathComponent)"))
         for attempt in 0..<2 {
             try Task.checkCancellation()
             var digest = SHA256()
@@ -305,7 +305,7 @@ extension BookMetadata {
             return expanded
         }
         guard code.range(of: "^[a-z]{3}$", options: .regularExpression) != nil else {
-            throw ProjectError.invalid("Sprache als dreistelligen ISO-639-2-Code angeben, z. B. deu oder eng.")
+            throw ProjectError.invalid(L10n.text("Enter a three-letter ISO 639-2 language code, such as eng or deu."))
         }
         return code
     }
@@ -319,7 +319,7 @@ extension BookMetadata {
             && value.allSatisfy(\.isNumber)
             && !value.hasPrefix("0")
         guard value.isEmpty || (isPlainNumber && (UInt16(value).map { $0 > 0 } ?? false)) else {
-            throw ProjectError.invalid("Bandnummer muss leer oder eine Zahl von 1 bis 65535 sein.")
+            throw ProjectError.invalid(L10n.text("Leave the volume number blank or enter a number from 1 to 65535."))
         }
     }
 }

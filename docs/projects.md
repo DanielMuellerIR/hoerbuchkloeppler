@@ -103,9 +103,11 @@ Syntaxfehler weiterhin auf stderr. Exit-Codes bleiben unverändert.
 | `muxing` | Kodiertes Audio, Kapitel und Cover zusammenbauen |
 
 Auch nach einem Fehler oder Abbruch bleibt der letzte Arbeitsschritt erhalten;
-das Ergebnis steht in `event` und `success`. Die deutschen UI-Beschriftungen
+das Ergebnis steht in `event` und `success`. Die lokalisierten UI-Beschriftungen
 werden nicht als Maschinenwerte verwendet. Schema 2 ersetzt das frühere
-Laufbericht-Schema 1; Projektformat und Inspect-Bericht bleiben bei Version 1.
+Laufbericht-Schema 1. Projektformat und Inspect-Bericht bleiben bei Version 1.
+Der Text in `sourceIssues[].reason` folgt der Anzeigesprache. Für die
+automatische Prüfung auf Quellprobleme genügt ein nicht leeres Array.
 
 GUI und CLI berechnen Quellenhashes außerhalb des Main Actors.
 `ProjectFingerprintStore` bindet jeden Hash an Gerät, Inode, Größe sowie

@@ -44,7 +44,7 @@ struct ResourceLimitTests {
         #expect(data.count < 1200)
         #expect(data.suffix(3) == Data("END".utf8))
         #expect(reader.exceededOutputLimit)
-        #expect(String(decoding: data, as: UTF8.self).contains("Diagnose gekürzt"))
+        #expect(String(decoding: data, as: UTF8.self).contains(expectedText("Diagnostics truncated", de: "Diagnose gekürzt")))
     }
 
     @Test func completeOutputReportsOverflow() throws {

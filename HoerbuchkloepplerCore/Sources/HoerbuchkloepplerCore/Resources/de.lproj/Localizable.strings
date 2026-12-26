@@ -1,0 +1,470 @@
+/* ChapterListView */
+"Chapter" = "Kapitel";
+"Drop audio files or folders here" = "Audiodateien oder Ordner hierherziehen";
+"Clear All" = "Alle löschen";
+"Title prefix" = "Titelpräfix";
+"Number Selection" = "Auswahl nummerieren";
+"Move Chapter Up" = "Kapitel nach oben";
+"Move Chapter Down" = "Kapitel nach unten";
+"Split" = "Teilen";
+"Split the chapter at the current playback position" = "Kapitel an der aktuellen Abspielposition teilen";
+"Merge" = "Zusammenführen";
+"Merge with the next adjacent section of the same source" = "Mit dem unmittelbar folgenden Zeitabschnitt derselben Quelle zusammenführen";
+"Chapter title" = "Kapiteltitel";
+"Chapter duration" = "Kapiteldauer";
+"Play chapter" = "Kapitel anhören";
+"Pause playback" = "Wiedergabe anhalten";
+"Delete chapter" = "Kapitel löschen";
+
+/* ContentView */
+"File Details" = "Datei-Details";
+"Undo" = "Rückgängig";
+"Redo" = "Wiederholen";
+"Found %@ at %@ (version %@)" = "%@ gefunden an %@ (Version: %@)";
+"%@ is unavailable." = "%@ nicht verfügbar.";
+"Tools Unavailable" = "Werkzeuge nicht verfügbar";
+"Loading cover…" = "Cover wird geladen …";
+"Open Project…" = "Projekt öffnen …";
+"Save Project…" = "Projekt speichern …";
+"Add Files or Folders…" = "Dateien oder Ordner hinzufügen …";
+"Cancel Import" = "Import abbrechen";
+"Import Discarded" = "Import nicht übernommen";
+"Conversion Couldn’t Start" = "Konvertierung nicht gestartet";
+"Couldn’t Load Cover" = "Cover nicht übernommen";
+"Preview Unavailable" = "Vorschau nicht möglich";
+"Couldn’t Open File" = "Datei nicht geöffnet";
+"Import Couldn’t Start" = "Import nicht gestartet";
+"An import or conversion is already in progress. Try importing again when it finishes." = "Es läuft bereits ein Import oder eine Konvertierung. Bitte danach erneut importieren.";
+"Couldn’t Open Command in Terminal" = "CLI-Handoff fehlgeschlagen";
+"Audiobook.hkproject" = "Hörbuch.hkproject";
+"Couldn’t Save Project" = "Projekt nicht gespeichert";
+"Wait for the import, cover search, or conversion to finish." = "Bitte warte, bis Import, Cover-Suche oder Konvertierung abgeschlossen sind.";
+"Import" = "Importieren";
+"Select Audio Files or Folders" = "Audiodateien oder Ordner auswählen";
+"The current list did not come from a single folder import." = "Die aktuelle Liste stammt nicht vollständig aus einem einzelnen Ordner-Import.";
+"Couldn’t find the “kloeppler” executable." = "Das Programm „kloeppler“ wurde nicht gefunden.";
+"Couldn’t open Terminal: %@" = "Terminal konnte nicht geöffnet werden: %@";
+"Couldn’t open Terminal (exit code %@)." = "Terminal konnte nicht geöffnet werden (Exit-Code %@).";
+"Unavailable during conversion." = "Nicht verfügbar, während eine Konvertierung läuft.";
+"Unavailable during import." = "Nicht verfügbar, während ein Import läuft.";
+"Available only when the entire list comes from a single folder import." = "Nur verfügbar, wenn die aktuelle Liste vollständig aus einem einzelnen Ordner-Import stammt.";
+"Unavailable because the “kloeppler” executable could not be found." = "Nicht verfügbar, weil das Programm „kloeppler“ nicht gefunden wurde.";
+"Open Terminal with the full command for the current settings, metadata, and cover." = "Öffnet das Terminal mit dem vollständigen Befehl für die aktuellen Einstellungen, Metadaten und das Cover.";
+
+/* ConversionOverlayView */
+"Close" = "Schließen";
+"Conversion Log" = "Konvertierungsprotokoll";
+"Copy Log" = "Protokoll kopieren";
+"Overall Progress" = "Gesamtfortschritt";
+"All files created successfully" = "Alle Ausgaben erfolgreich";
+"No files created" = "Keine erfolgreiche Ausgabe";
+"Only some files were created" = "Teilerfolg: Einige Ausgaben wurden erstellt";
+"Show in Finder: %@" = "Im Finder zeigen: %@";
+"Cancel Conversion" = "Vorgang abbrechen";
+"Segment Progress" = "Segmentfortschritt";
+
+/* WindowAlert */
+"Cancel" = "Abbrechen";
+"Open Project?" = "Projekt öffnen?";
+"Import Timed Out" = "Import hat zu lange gewartet";
+"File Already Exists" = "Datei existiert bereits";
+"%@ will replace the current audiobook. Any unsaved changes will be lost." = "Das aktuelle Hörbuch wird durch %@ ersetzt. Nicht gespeicherte Änderungen gehen dabei verloren.";
+"Some dropped files were still unavailable after 60 seconds. The new import was discarded. Your current audiobook is unchanged." = "Der Drag-and-drop-Import hat nach 60 Sekunden noch nicht alle Dateien bereitgestellt. Der neue Import wurde verworfen. Das bisherige Hörbuch bleibt erhalten.";
+"These output files already exist:\n%@\n\nDo you want to overwrite them?" = "Diese Zieldateien existieren bereits:\n%@\n\nMöchten Sie sie überschreiben?";
+"Retry" = "Wiederholen";
+"Open Project" = "Projekt öffnen";
+"Overwrite" = "Drüberklöppeln";
+
+/* ExportFooterView */
+"Create Audiobook" = "Hörbuch erzeugen";
+
+/* MetadataSelectionView */
+"Complete Metadata" = "Metadaten vervollständigen";
+"Choose a value from the tags or enter the metadata yourself." = "Wählen Sie einen gefundenen Wert oder tragen Sie die Metadaten manuell ein.";
+"Audiobook Title" = "Hörbuch Titel";
+"Enter title" = "Titel manuell eingeben";
+"Suggested Titles" = "Gefundene Titel";
+"Enter author" = "Autor manuell eingeben";
+"Suggested Authors" = "Gefundene Autoren";
+"No matching tags found" = "Keine passenden Tags gefunden";
+"Choose" = "Wählen";
+
+/* SidebarMetadataView */
+"Author" = "Autor";
+"Settings" = "Einstellungen";
+"Drop cover here" = "Cover hierherziehen";
+"Remove Cover" = "Cover entfernen";
+"Title" = "Titel";
+"Narrator" = "Sprecher";
+"Series" = "Reihe";
+"Volume Number" = "Bandnummer";
+"Language" = "Sprache";
+"e.g. en" = "z. B. de";
+"System Check" = "System-Check";
+
+/* SettingsView */
+"Done" = "Fertig";
+"Audio Encoding" = "Audio Kodierung";
+"Quality Profile" = "Qualitätsprofil";
+"Apply Profile" = "Profil anwenden";
+"Profiles set the channels, bitrate, and sample rate. You can still change each setting individually." = "Profile setzen Kanäle, Bitrate und Abtastrate. Alle Werte bleiben danach einzeln änderbar.";
+"Channels & Quality" = "Kanal & Qualität";
+"Mode" = "Modus";
+"Sample Rate" = "Abtastrate";
+"Performance & Optimization" = "Performance & Optimierung";
+"Concurrent file analyses" = "Quellanalysen beim Import";
+"Maximum processes" = "Maximale Prozesse";
+"Automatic (up to 4)" = "Automatisch (höchstens 4)";
+"Parallel encoding and stream copy" = "Paralleles Kodieren und Stream Copy";
+"A single complete file is encoded directly. Otherwise, chapters are encoded in parallel and joined. AAC padding can shift chapter boundaries." = "Eine ganze Datei wird direkt kodiert. Sonst werden Kapitel parallel kodiert und verbunden. AAC-Padding kann Übergänge verschieben.";
+"A single complete file is encoded directly. Otherwise, sections are prepared as WAV files and encoded in one pass. This uses more disk space." = "Eine ganze Datei wird direkt kodiert. Sonst werden Abschnitte als WAV vorbereitet und durchgehend kodiert. Das braucht mehr Speicher.";
+"Audiobook Loudness" = "Lautheit pro Buch";
+"Analyze loudness" = "Lautheit analysieren";
+"Normalize to −18 LUFS" = "Auf −18 LUFS angleichen";
+"Measurement reads the entire book once more. Direct encoding skips temporary WAV files. Normalization preserves dynamics across chapters and parts. The −1 dBTP peak limit may prevent reaching the target." = "Die Messung liest das ganze Buch einmal zusätzlich. Bei der Direktkodierung entfallen temporäre WAV-Dateien. Die Angleichung erhält die Dynamik aller Kapitel und Teile. Die Grenze von −1 dBTP kann das Ziel verhindern.";
+"Maximum Duration" = "Maximale Dauer";
+"Unlimited" = "Unlimitiert";
+"Max. length: %lld h" = "Max. Länge: %lld Std.";
+"Couldn’t Save Settings" = "Einstellungen konnten nicht gespeichert werden";
+"Unknown error" = "Unbekannter Fehler";
+
+/* OutputPreviewView */
+"Output Preview" = "Ausgabevorschau";
+"Chapters: %lld · %lld h %lld min" = "%lld Kapitel · %lld h %lld min";
+"Estimated temporary space: %@ on %@" = "Geschätzter Temp-Bedarf: %@ auf %@";
+"Estimated output size: %@ on %@" = "Geschätzte Ausgaben: %@ auf %@";
+"Free on temporary volume: %@" = "Temp-Volume frei: %@";
+"Free on destination volume: %@" = "Zielvolume frei: %@";
+"Temporary files and output files share a volume. Allow enough space for both." = "Temp und Ziel teilen sich den freien Speicher; beide Bedarfe zusammen einplanen.";
+"These are estimates. AAC bitrate and additional data can affect the final size." = "Schätzwerte; AAC-Bitrate und Zusatzdaten können die tatsächliche Größe verändern.";
+"Back" = "Zurück";
+"Start" = "Starten";
+
+/* CoverDropCoordinator */
+"Couldn’t load the cover file: %@" = "Cover-Datei konnte nicht geladen werden: %@";
+"The dropped item did not provide a readable cover file." = "Der Datei-Drop lieferte keine lesbare Cover-Datei.";
+"The cover file took too long to load. Drop it on the cover area again." = "Die Cover-Datei konnte nicht rechtzeitig geladen werden. Ziehen Sie die Datei erneut auf das Cover-Feld.";
+"This file is not a readable image: %@" = "Diese Datei ist kein lesbares Bild: %@";
+
+/* DocumentOpenCoordinator */
+"Only local projects and audio files can be opened." = "Es können nur lokale Projekt- und Audiodateien geöffnet werden.";
+"First confirm or cancel opening the selected project." = "Bitte zuerst das Öffnen des ausgewählten Projekts bestätigen oder abbrechen.";
+"Open one project at a time. Audio files can be imported together." = "Bitte ein Projekt einzeln öffnen. Audiodateien können gemeinsam importiert werden.";
+"The selection contains no readable audio files in a supported format." = "Die Auswahl enthält keine unterstützte, lesbare Audiodatei.";
+"An import or conversion is already in progress. Try opening the file again when it finishes." = "Es läuft bereits ein Import oder eine Konvertierung. Bitte danach erneut öffnen.";
+
+/* ImportCoordinator */
+"⏱️ Timed out waiting for file URLs. The entire new import was discarded." = "⏱️ Datei-Adressen nicht innerhalb der Wartefrist erhalten; neuer Import vollständig verworfen.";
+
+/* OutputCoordinator */
+"Preparing output preview…" = "Ausgabevorschau wird vorbereitet …";
+"Checking project sources…" = "Projektquellen werden geprüft …";
+"Preparing export…" = "Export wird vorbereitet …";
+"The audiobook has changed or is being edited. Create a new output preview." = "Das Hörbuch wurde geändert oder wird bearbeitet. Erstellen Sie die Ausgabevorschau erneut.";
+
+/* ConversionSession */
+"Audiobook" = "Hörbuch";
+"Warning: " = "Warnung: ";
+"Error: " = "Fehler: ";
+"AAC encoding" = "AAC-Encoding";
+"Canceled" = "Abgebrochen";
+"Completed successfully" = "Erfolgreich abgeschlossen";
+"Completed with errors" = "Mit Fehlern beendet";
+"All operations completed." = "Alle Vorgänge beendet.";
+"Operation completed with errors." = "Vorgang mit Fehlern beendet.";
+"Canceling…" = "Abbruch läuft …";
+"Canceling and cleaning up." = "Vorgang wird abgebrochen und bereinigt.";
+"Current settings (loaded from disk):" = "Aktuelle Einstellungen (geladen aus Speicher):";
+"Yes" = "Ja";
+"No" = "Nein";
+"   - Sample rate: %@ Hz" = "   - Abtastrate: %@ Hz";
+"%@ h" = "%@ Std.";
+"No limit" = "Unbegrenzt";
+"   - Maximum duration: %@" = "   - Maximale Dauer: %@";
+"Enabled" = "Aktiviert";
+"Disabled" = "Deaktiviert";
+"   - Parallel mode: %@" = "   - Parallelmodus: %@";
+"Loading information…" = "Lade Informationen...";
+"Finding and analyzing files…" = "Dateien suchen und analysieren …";
+"Applying metadata…" = "Metadaten übernehmen …";
+"Import canceled" = "Import abgebrochen";
+"The entire import was discarded to avoid creating an audiobook with missing chapters.\n\n%@" = "Der Import wurde vollständig verworfen, damit kein Hörbuch mit fehlenden Kapiteln entsteht.\n\n%@";
+"audio file" = "Audiodatei";
+"audio files" = "Audiodateien";
+"Importing %lld %@…" = "Importiere %lld %@...";
+"Importing %lld %@ with %lld chapters…" = "Importiere %lld %@ mit %lld Kapiteln...";
+"%@ was submitted more than once. Only one copy will be imported." = "%@ wurde mehrfach übergeben; importiert wird nur ein Exemplar.";
+"%@ and %@ refer to the same audio file. Only %@ will be imported." = "%@ und %@ lesen dieselbe Audiodatei; importiert wird nur %@.";
+"Couldn’t read the entire folder: %@" = "Ordner konnte nicht vollständig gelesen werden: %@";
+"Multiple folder entries point to %@. Only %@ will be imported." = "Mehrere Ordner-Einträge zeigen auf %@; importiert wird nur %@.";
+
+/* ToolStatus */
+"Checking…" = "Prüfe …";
+"Unavailable" = "Nicht verfügbar";
+"To export, the app needs to run both FFmpeg and MediaInfo. Unavailable: %@.\n\nHörbuchklöppler includes both tools. Reinstall the app if either is missing or fails to start.\n\nIf the bundled tools are missing, the app can also use Homebrew installations." = "Für den Export muss die App FFmpeg und MediaInfo starten können. Nicht verfügbar: %@.\n\nHörbuchklöppler bringt beide Programme mit. Installieren Sie die App erneut, wenn die mitgelieferten Programme fehlen oder nicht starten.\n\nFalls die mitgelieferten Programme fehlen, kann die App sie auch aus einer Homebrew-Installation verwenden.";
+
+/* AudioFile+Extensions */
+"ffmpeg was not found. Skipping chapter extraction." = "ffmpeg wurde nicht gefunden. Kapitel-Extraktion übersprungen.";
+"Chapter analysis for %@ timed out after %lld seconds. Skipping this file." = "Kapitelanalyse für %@ nach %lld Sekunden abgebrochen. Datei wird übersprungen.";
+"Couldn’t read all chapter metadata from %@. Using the file as a single chapter." = "Kapitelmetadaten aus %@ konnten nicht vollständig gelesen werden. Nutze die Datei als ein Kapitel.";
+"Chapter metadata in %@ exceeds 8 MiB. Using the file as a single chapter." = "Kapitelmetadaten in %@ überschreiten 8 MiB. Nutze die Datei als ein Kapitel.";
+"ffmpeg couldn’t read all chapters from %@. Using the file as a single chapter." = "ffmpeg konnte Kapitel aus %@ nicht vollständig lesen. Nutze die Datei als ein Kapitel.";
+"Couldn’t read FFMETADATA from %@. Using the file as a single chapter." = "FFMETADATA von %@ nicht lesbar. Nutze die Datei als ein Kapitel.";
+"No chapters found in %@. Using the file as a single chapter." = "Keine Kapitel in %@ gefunden. Nutze die Datei als ein Kapitel.";
+"Couldn’t read chapters from %@: %@" = "Kapitel aus %@ konnten nicht gelesen werden: %@";
+"Chapter %@" = "Kapitel %@";
+"Incomplete chapter times in %@. Using the file as a single chapter." = "Unvollständige Kapitelzeiten in %@. Nutze die Datei als ein Kapitel.";
+"Chapters extracted: %lld from %@." = "%lld Kapitel aus %@ extrahiert.";
+
+/* AudioQualityProfile */
+"Compact speech · Mono, 48k, 32 kHz" = "Sprache kompakt · Mono, 48k, 32 kHz";
+"Detailed speech · Mono, 96k, 44.1 kHz" = "Sprache detailreich · Mono, 96k, 44,1 kHz";
+"Music and audio drama · Stereo, 192k, 48 kHz" = "Musik und Hörspiel · Stereo, 192k, 48 kHz";
+
+/* AudiobookProject */
+"Couldn’t read %@: %@ (%@)" = "%@ kann nicht gelesen werden: %@ (%@)";
+"%@ is not a regular file: %@" = "%@ ist keine reguläre Datei: %@";
+"The project file exceeds 48 MiB." = "Projektdatei überschreitet 48 MiB.";
+"The project cover data does not contain a readable image." = "Coverdaten im Projekt enthalten kein lesbares Bild.";
+"The project version is not a number. The file uses a different format." = "Projektversion ist keine Zahl; die Datei stammt aus einem anderen Format.";
+"Project version %@ is not supported." = "Projektversion %@ wird nicht unterstützt.";
+"Invalid sources, sections, or cover data in the project." = "Ungültige Quellen, Abschnitte oder Coverdaten im Projekt.";
+"The project has invalid chapter times or total duration." = "Kapitelzeiten oder Gesamtdauer des Projekts sind ungültig.";
+"Project file" = "Projektdatei";
+"The project file changed while it was being read: %@" = "Projektdatei wurde beim Lesen verändert: %@";
+"Source" = "Quelle";
+"The source changed during verification: %@" = "Quelle wurde während der Prüfung verändert: %@";
+"Enter a three-letter ISO 639-2 language code, such as eng or deu." = "Sprache als dreistelligen ISO-639-2-Code angeben, z. B. deu oder eng.";
+"Leave the volume number blank or enter a number from 1 to 65535." = "Bandnummer muss leer oder eine Zahl von 1 bis 65535 sein.";
+
+/* FFmpegWrapper */
+"There are no audio files to convert." = "Keine Audiodateien zum Konvertieren vorhanden.";
+"The audiobook has changed or is already being edited. Try again." = "Das Hörbuch wurde geändert oder wird bereits bearbeitet. Bitte erneut starten.";
+"The audiobook changed during verification. Try again." = "Das Hörbuch wurde während der Prüfung verändert. Bitte erneut starten.";
+"Startup was canceled." = "Der Start wurde abgebrochen.";
+"Output unavailable for safe writing" = "Ausgabe nicht sicher verfügbar";
+"A conversion is already in progress." = "Es läuft bereits eine Konvertierung.";
+"No files" = "Keine Dateien";
+"Converting" = "Konvertierung läuft";
+"Unknown" = "Unbekannt";
+"STARTING %@ / %@, duration: %@" = "STARTE VORGANG %@ / %@, Dauer: %@";
+"Input files: %lld, total size: %@" = "Eingangsdateien: %lld Dateien mit insgesamt %@";
+"Encoding settings: %@ %@ Hz, %@bit/s AAC." = "Kodierungsparameter: %@ %@ Hz, %@bit/s AAC.";
+"Direct encoding without intermediate segments" = "Direktkodierung ohne Zwischensegmente";
+"Performance mode (parallel)" = "Performance-Modus (Parallel)";
+"Standard mode (sequential)" = "Standard-Modus (Sequenziell)";
+"Encoding: %@ via %@" = "Technik: %@ via %@";
+
+/* ConversionOutputError */
+"The output file has changed since confirmation: %@" = "Die Zieldatei wurde seit der Bestätigung verändert: %@";
+"The output file cannot be checked safely: %@ (%@)" = "Die Zieldatei kann nicht sicher geprüft werden: %@ (%@)";
+"The output folder has been replaced since planning: %@" = "Der Ausgabeordner wurde seit der Planung ersetzt: %@";
+"The output folder cannot be checked safely: %@ (%@)" = "Der Ausgabeordner kann nicht sicher geprüft werden: %@ (%@)";
+"The destination is a folder and will not be replaced: %@" = "Der Zielpfad ist ein Ordner und wird nicht ersetzt: %@";
+"The output points to an input file: %@ → %@" = "Die Ausgabe verweist auf eine Eingabedatei: %@ → %@";
+"Another instance of Hörbuchklöppler is already using this destination: %@" = "Ein anderer Hörbuchklöppler-Lauf verwendet bereits dieses Ziel: %@";
+"Couldn’t reserve exclusive access to the destination: %@ (%@)" = "Das Ziel konnte nicht exklusiv reserviert werden: %@ (%@)";
+" The displaced item is available for manual recovery at %@." = " Der verdrängte Eintrag bleibt zur manuellen Wiederherstellung unter %@ erhalten.";
+"Couldn’t restore the output file after it changed: %@ (%@).%@" = "Die zwischenzeitlich geänderte Zieldatei konnte nicht zurückgetauscht werden: %@ (%@).%@";
+"The temporary output file was replaced during the final move and has been left untouched: %@" = "Die temporäre Ausgabedatei wurde während der Übernahme ausgetauscht und bleibt unangetastet: %@";
+"An input file has changed since planning: %@" = "Eine Eingabedatei wurde seit der Planung verändert: %@";
+"An input file cannot be read safely: %@ (%@)" = "Eine Eingabedatei kann nicht sicher gelesen werden: %@ (%@)";
+"Couldn’t write chapter times for %@" = "Die Kapitelzeiten können nicht ausgegeben werden: %@";
+
+/* ConversionPipeline */
+"Couldn’t find ffmpeg in the app bundle, PATH, Homebrew, or MacPorts. Run ./build.sh or install ffmpeg." = "ffmpeg wurde nicht gefunden (weder gebündelt noch im PATH/Homebrew/MacPorts). Bitte ./build.sh ausführen oder ffmpeg installieren.";
+"Couldn’t create the temporary working directory: %@" = "Temporäres Arbeitsverzeichnis konnte nicht erstellt werden: %@";
+"Critical error creating %@. Conversion stopped." = "KRITISCHER FEHLER beim Erstellen von %@. Vorgang abgebrochen.";
+"File created successfully!" = "Datei erfolgreich erstellt!";
+"Name: %@" = "Name: %@";
+"Path: %@" = "Pfad: %@";
+"Size: %@" = "Größe: %@";
+"Couldn’t create the temporary output file with exclusive access: %@" = "Temporäre Ausgabedatei konnte nicht exklusiv angelegt werden: %@";
+"--- MediaInfo properties ---\n" = "--- MediaInfo Eigenschaften ---\n";
+"MediaInfo incorrectly reports the bitrate mode of aac_at/CVBR as “Constant”. The audio uses Apple constrained variable bitrate throughout." = "Hinweis: MediaInfo labelt aac_at/CVBR fälschlicherweise als 'Bitrate-Modus: Constant'. Die Audiodaten sind dennoch durchgehend variables Apple CVBR.";
+"MediaInfo analysis timed out after 10 seconds. Saving the completed output anyway." = "MediaInfo-Nachanalyse nach 10 Sekunden beendet; die fertige Ausgabe wird trotzdem übernommen.";
+"MediaInfo analysis ended with exit code %@. Saving the completed output anyway." = "MediaInfo-Nachanalyse mit Exit-Code %@ übersprungen; die fertige Ausgabe wird trotzdem übernommen.";
+"Skipped MediaInfo analysis: %@" = "MediaInfo-Nachanalyse übersprungen: %@";
+"The previous output has been kept as a hidden backup for now: %@" = "Die frühere Ausgabe bleibt vorläufig als versteckte Sicherungsdatei liegen: %@";
+"Couldn’t move the output into place atomically: %@" = "Ausgabe konnte nicht atomar übernommen werden: %@";
+
+/* ConversionPlan */
+"%@ reaches the 32-bit MP4 duration limit (%@ hours at %@ Hz). Older players may misread the duration. Reduce the maximum output duration and split any chapters that exceed it." = "%@ erreicht die 32-Bit-Grenze der MP4-Dauer (%@ Stunden bei %@ Hz). Ältere Player können die Dauer falsch lesen. Bitte die maximale Ausgabedauer verkürzen und überlange Einzelkapitel teilen.";
+
+/* ConversionRunState */
+"Ready" = "Bereit";
+
+/* ConversionSession+Project */
+"A project cannot be opened during conversion." = "Während einer Konvertierung kann kein Projekt geöffnet werden.";
+"Another action interrupted opening the project. Try opening it again." = "Das Öffnen wurde durch eine andere Aktion unterbrochen; bitte erneut öffnen.";
+"The active project was edited while opening a project. Try opening it again." = "Das aktive Projekt wurde beim Öffnen bearbeitet. Bitte erneut öffnen.";
+"Another action interrupted the save. Save again." = "Das Speichern wurde durch eine andere Aktion unterbrochen; bitte erneut speichern.";
+"Chapters changed during the save. Save again." = "Kapitel wurden während des Speicherns verändert; bitte erneut speichern.";
+"The project file was saved. Another action has since changed the active project." = "Die Projektdatei wurde geschrieben. Eine andere Aktion hat inzwischen das aktive Projekt verändert.";
+"The saved project does not include your latest changes. Save again." = "Die Projektdatei enthält den Stand vor den letzten Änderungen. Bitte erneut speichern.";
+"The project changed during verification. Try again." = "Das Projekt wurde während der Prüfung verändert; bitte erneut starten.";
+"The merged chapter has inconsistent source fingerprints. Undo the merge." = "Zusammengeführtes Kapitel hat unterschiedliche Quellfingerprints. Bitte die Zusammenführung rückgängig machen.";
+"The link has changed" = "Verknüpfung wurde verändert";
+"The duration of the project source must be checked asynchronously before export" = "Dauer der Projektquelle muss vor dem Export asynchron geprüft werden";
+"The source has changed" = "Quelle wurde verändert";
+"The source is missing or unreadable" = "Quelle fehlt oder ist nicht lesbar";
+
+/* FFmpegMuxer */
+"Couldn’t write control files: %@" = "Steuerdateien konnten nicht geschrieben werden: %@";
+"Starting full Apple CVBR encoding…" = "Starte komplette Apple CVBR Kodierung...";
+"Apple AAC encoding" = "Apple AAC Encoding";
+"Starting final stream copy and MP4 muxing…" = "Finaler Stream-Copy & MP4-Muxing gestartet...";
+"Final assembly" = "Finaler Zusammenbau";
+"The MP4 index is larger than expected. Retrying the final step with more space for the index." = "MP4-Index größer als erwartet. Wiederhole den letzten Schritt mit mehr Platz für den Index.";
+"Running the final command: ffmpeg %@" = "Führe Final-Prozess aus: ffmpeg %@";
+"The protected temporary output was replaced before ffmpeg started." = "Geschützte temporäre Ausgabe wurde vor dem ffmpeg-Start ausgetauscht.";
+"Critical error: The tool exited with background processes still running. Discarding the output." = "KRITISCHER FEHLER: Werkzeug meldete Exit, ließ aber Hintergrundprozesse zurück. Die Ausgabe wird nicht übernommen.";
+"Critical error: The tool returned incomplete output. Discarding the output." = "KRITISCHER FEHLER: Werkzeugausgabe blieb unvollständig. Die Ausgabe wird nicht übernommen.";
+"Critical error during final assembly. Exit code: %@%@" = "KRITISCHER FEHLER beim finalen Zusammenfügen. Exit-Code: %@%@";
+"Critical error: %@" = "KRITISCHER FEHLER: %@";
+"Couldn’t cache the embedded cover. Creating the output without a cover." = "Eingebettetes Cover konnte nicht zwischengespeichert werden — Output ohne Cover.";
+
+/* CLIExecution */
+"Project sources are missing or have changed." = "Projektquellen fehlen oder wurden verändert.";
+"Error: The path %@ does not exist or is not a folder." = "Fehler: Der Pfad %@ existiert nicht oder ist kein Ordner.";
+"Error: The entire import was discarded:" = "Fehler: Der Import wurde vollständig verworfen:";
+"Error: No valid audio files found in the folder." = "Fehler: Keine gültigen Audiodateien im Ordner gefunden.";
+"❌ Couldn’t check the cover file: %@" = "❌ Cover-Datei konnte nicht geprüft werden: %@";
+"❌ The cover must be a regular image file no larger than %lld MiB: %@" = "❌ Cover muss eine reguläre Bilddatei mit höchstens %lld MiB sein: %@";
+"❌ Couldn’t read the cover file as an image: %@" = "❌ Cover-Datei ist nicht als Bild lesbar: %@";
+"❌ The output filename exceeds %@ UTF-8 bytes: %@" = "❌ Ausgabe-Dateiname ist länger als %@ UTF-8-Bytes: %@";
+"Chapters: %lld, duration in seconds: %@" = "%lld Kapitel, %@ Sekunden";
+"Starting conversion…" = "Starte Konvertierung...";
+"Output file:" = "Zieldatei:";
+"Output files:" = "Zieldateien:";
+"❌ Couldn’t start conversion: %@" = "❌ Konvertierung konnte nicht gestartet werden: %@";
+"⚠️ Overwriting existing output files (--force): %@" = "⚠️ Vorhandene Zieldatei(en) werden überschrieben (--force): %@";
+"❌ Output already exists: %@. Use --force to overwrite." = "❌ Zieldatei(en) existieren bereits: %@. Zum Überschreiben --force verwenden.";
+"⚠️ The following output files already exist: %@" = "⚠️ Diese Zieldatei(en) existieren bereits: %@";
+"Overwrite existing files? (y/N): " = "Möchten Sie die Dateien überschreiben? (j/N): ";
+"Overwriting file…" = "Datei wird überschrieben...";
+"Operation canceled." = "Vorgang abgebrochen.";
+"🎉 Done. Output file:" = "🎉 Vorgang beendet. Datei:";
+"🎉 Done. Output files:" = "🎉 Vorgang beendet. Dateien:";
+"❌ Operation failed. No valid file was created." = "❌ Vorgang fehlgeschlagen. Es wurde keine gültige Datei erzeugt.";
+"❌ Operation incomplete. Successfully created:" = "❌ Vorgang unvollständig. Erfolgreich erzeugte Datei(en):";
+"⚠️ Received %@. Canceling the run and cleaning up…" = "⚠️ %@ empfangen. Lauf wird geordnet abgebrochen …";
+
+/* ImportTypes */
+"Dropped item %lld of %lld" = "Drop-Element %lld von %lld";
+"Dropped item %lld" = "Drop-Element %lld";
+"Couldn’t read a positive audio duration" = "Keine positive Audiodauer lesbar";
+"Possible 32-bit overflow in the MP4 duration. The AAC packets contain significantly more audio. Check the source before importing to avoid losing audio" = "Verdacht auf 32-Bit-Überlauf der MP4-Dauer. Die AAC-Pakete enthalten deutlich mehr Audio. Bitte die Quelle vor dem Import prüfen, sonst könnte Ton fehlen";
+"No readable audio stream" = "Kein lesbarer Audio-Stream enthalten";
+"Chapter analysis timed out" = "Kapitelanalyse hat das Zeitlimit überschritten";
+"Audio analysis failed" = "Audioanalyse fehlgeschlagen";
+"The source file changed during analysis" = "Quelldatei wurde während der Analyse verändert";
+"Couldn’t load the file URL (%@)" = "Datei-URL konnte nicht geladen werden (%@)";
+"Couldn’t load the file URL" = "Datei-URL konnte nicht geladen werden";
+
+/* LoudnessAnalyzer */
+". Gain across the book: %@ dB" = "; gemeinsamer Gain: %@ dB";
+". Analysis only, no level adjustment" = "; Analyse ohne Pegeländerung";
+"Loudness analysis failed: %@" = "Lautheitsanalyse fehlgeschlagen: %@";
+"Loudness analysis failed. Continuing conversion without a measurement: %@" = "Lautheitsanalyse fehlgeschlagen, die Konvertierung läuft ohne Messwert weiter: %@";
+"Loudness analysis requires an additional pass over the entire audiobook." = "Lautheitsanalyse: zusätzlicher Messdurchlauf für das gesamte Buch.";
+"Measuring audiobook loudness" = "Buchlautheit messen";
+"Couldn’t measure a finite loudness value. The audio may be silent or too short." = "Keine endliche Buchlautheit messbar (z. B. Stille oder zu kurzer Inhalt).";
+"Audiobook decoding failed or was canceled." = "Buchdekodierung fehlgeschlagen oder abgebrochen.";
+"ffmpeg loudness analysis failed: %@" = "ffmpeg-Lautheitsanalyse fehlgeschlagen: %@";
+"ffmpeg loudness analysis returned incomplete output." = "ffmpeg-Lautheitsanalyse lieferte keine vollständige Werkzeugausgabe.";
+"Audiobook loudness: %@ LUFS, true peak: %@ dBTP" = "Buchlautheit: %@ LUFS, True Peak: %@ dBTP";
+
+/* MediaInfoService */
+"MediaInfo was not found on this system." = "MediaInfo wurde auf diesem System nicht gefunden.";
+"MediaInfo returned no information." = "MediaInfo hat keine Informationen geliefert.";
+"Decoding failed." = "Dekodierung fehlgeschlagen.";
+"MediaInfo timed out after 10 seconds." = "MediaInfo wurde nach 10 Sekunden beendet.";
+"The MediaInfo query was canceled." = "MediaInfo-Abfrage wurde abgebrochen.";
+"MediaInfo ended with exit code %@." = "MediaInfo endete mit Exit-Code %@.";
+"Error: %@" = "Fehler: %@";
+
+/* OutputCleanup */
+"The staging item has no valid ownership marker and was left in place: %@" = "Staging-Eintrag hat keine gültige Besitzer-Markierung und bleibt liegen: %@";
+"The staging item has no valid ownership marker or no longer belongs to this run. It was left in place: %@" = "Staging-Eintrag hat keine gültige Besitzer-Markierung oder gehört nicht mehr zu diesem Lauf und bleibt liegen: %@";
+"The protected staging directory was replaced and left in place for recovery: %@" = "Geschütztes Staging wurde ausgetauscht und bleibt als Recovery-Rest liegen: %@";
+"Unmarked staging item left in place: %@" = "Unmarkierter Staging-Eintrag bleibt liegen: %@";
+"The staging item is not a regular file and was left in place: %@" = "Staging-Eintrag ist keine reguläre Datei und bleibt liegen: %@";
+"Couldn’t verify ownership of the remaining cleanup item. It was left in place: %@" = "Cleanup-Rest enthält keinen eindeutig eigenen Eintrag und bleibt liegen: %@";
+"Couldn’t remove an orphaned cleanup item: %@" = "Verwaister Cleanup-Rest konnte nicht entfernt werden: %@";
+"The displaced output was replaced and left in place: %@" = "Verdrängte Ausgabe wurde ausgetauscht und bleibt liegen: %@";
+"Couldn’t create the cleanup directory: %@ (%@)" = "Cleanup-Verzeichnis konnte nicht angelegt werden: %@ (%@)";
+"Couldn’t save the cleanup identity: %@ (%@)" = "Cleanup-Identität konnte nicht gesichert werden: %@ (%@)";
+"Couldn’t quarantine the file: %@ (%@)" = "Datei konnte nicht quarantänisiert werden: %@ (%@)";
+"Replaced file left in place: %@" = "Ausgetauschte Datei bleibt liegen: %@";
+"Replaced file saved under a recovery name: %@" = "Ausgetauschte Datei wurde unter einem Recovery-Namen gesichert: %@";
+"Replaced file preserved in a recovery directory: %@" = "Ausgetauschte Datei bleibt in einem Recovery-Cleanup-Verzeichnis erhalten: %@";
+"Cleanup item left in place until the next run: %@" = "Cleanup-Rest bleibt bis zum nächsten Lauf liegen: %@";
+
+/* ProcessRunner */
+"Couldn’t read all output from the tool." = "Werkzeugausgabe konnte nicht vollständig gelesen werden.";
+"Tool output exceeds 32 MiB. A full analysis is not possible." = "Werkzeugausgabe überschreitet 32 MiB; vollständige Analyse nicht möglich.";
+
+/* ProcessTermination */
+"[Diagnostics truncated to the last %@ bytes]\n" = "[Diagnose gekürzt; letzte %@ Bytes]\n";
+
+/* ProjectFingerprintStore */
+"Source missing: %@" = "Quelle fehlt: %@";
+"The source changed during verification." = "Quelle wurde während der Prüfung verändert.";
+
+/* SegmentEncoder */
+"Audio decoding (WAV)" = "Audio-Dekodierung (WAV)";
+"Starting segment %lld: ffmpeg %@" = "Starte Segment %lld: ffmpeg %@";
+"Process error in segment %lld: %@" = "Prozess-Fehler bei Segment %lld: %@";
+"Segment %lld left background processes running after the tool exited. Discarding the batch." = "Segment %lld ließ nach dem Werkzeug-Exit Hintergrundprozesse zurück; der Batch wird verworfen.";
+"Unknown FFmpeg error" = "Unbekannter FFmpeg-Fehler";
+"Segment %lld failed (exit code %@):\n%@%@" = "Segment %lld fehlgeschlagen (Exit-Code %@):\n%@%@";
+"Segment %lld returned incomplete tool output. Discarding the batch." = "Segment %lld lieferte keine vollständige Werkzeugausgabe; der Batch wird verworfen.";
+"The output file for segment %lld is empty or missing." = "Zieldatei Segment %lld ist leer oder fehlt.";
+
+/* SourceDiscovery */
+"%@: Couldn’t read the folder." = "%@: Ordner kann nicht gelesen werden.";
+
+/* CLIDestination */
+"❌ --output must be an existing folder or a path ending in .m4b: %@" = "❌ --output muss ein existierender Ordner oder ein .m4b-Pfad sein: %@";
+"❌ Couldn’t create the output folder: %@" = "❌ Ausgabeordner konnte nicht angelegt werden: %@";
+
+/* KloepplerCLI */
+"Create M4B audiobooks from audio files." = "Ein Kommandozeilen-Tool zum Generieren von M4B Hörbüchern aus Audiodateien.";
+"Absolute path to the folder containing the audio files." = "Der absolute Pfad zum Ordner, der die Audiodateien enthält.";
+"Open a versioned .hkproject with a custom chapter order." = "Versioniertes .hkproject mit bearbeiteter Reihenfolge öffnen.";
+"Add an audio file in the specified order. Repeat for each file." = "Audiodatei in expliziter Reihenfolge; Option je Datei wiederholen.";
+"Analyze sources and preview the output plan without creating files." = "Quellen analysieren und Ausgabeplanung anzeigen, ohne Dateien anzulegen.";
+"Output format: text or json. In JSON mode, conversions emit versioned events." = "Ausgabeformat text oder json; Konvertierungen liefern mit json versionierte JSON-Laufereignisse.";
+"Encoding mode: 'parallel' for performance or 'standard' for sequential encoding." = "Der Kodierungsmodus: 'parallel' (Performance) oder 'standard' (Sequenziell).";
+"Target bitrate, such as '48k' or '64k'." = "Die Ziel-Bitrate, z.B. '48k' oder '64k'.";
+"Sample rate in Hz, such as 48000." = "Die Abtastrate (Sample Rate) in Hz, z.B. 48000.";
+"Maximum hours per output file. Longer books are split into numbered parts (-01, -02, …). Use 0 for no limit." = "Maximale Dauer pro Ausgabedatei in Stunden. Längere Bücher werden auf -01, -02 ... aufgeteilt (0 = unbegrenzt).";
+"Override the book title from the tags. Also used for the output filename." = "Setzt den Buchtitel explizit (überschreibt die aus den Tags erkannten Kandidaten). Wird auch für den Ausgabe-Dateinamen verwendet.";
+"Override the author from the tags, for example to remove translator credits." = "Setzt den Autor explizit (überschreibt die aus den Tags erkannten Kandidaten, z.B. wenn dort Übersetzer mit drinstehen).";
+"Set the genre." = "Setzt das Genre explizit.";
+"Use the specified image file as the cover." = "Verwendet die angegebene Bilddatei als Cover.";
+"Create the audiobook without a cover, even if the source contains one." = "Erzeugt das Hörbuch ohne Cover, auch wenn die Quelle eines enthält.";
+"Encode in mono." = "Kodiert das Hörbuch in Mono.";
+"Encode in stereo." = "Kodiert das Hörbuch in Stereo.";
+"Output folder (creates <Title>.m4b) or full .m4b path. Defaults to the parent folder of the source. Specify --output if the source volume is full or read-only." = "Ausgabeziel: Ordner (Datei heißt dann <Titel>.m4b) oder vollständiger .m4b-Pfad. Ohne Angabe landet die Datei wie bisher im Eltern-Ordner der Quelle — bei Quellen auf vollen/schreibgeschützten Datenträgern ist --output nötig.";
+"Log all paths and operations in detail." = "Aktiviert ausführliches Logging aller Pfade und Vorgänge.";
+"Overwrite output files without asking." = "Überschreibt die Ausgabedatei ohne Nachfrage.";
+"Maximum concurrent encoding processes (1–32). Automatic mode uses up to four." = "Maximale Encoding-Prozesse (1–32); automatisch höchstens vier.";
+"Concurrent source analyses (1–8, default 4)." = "Gleichzeitige Quellanalysen (1–8, Default 4).";
+"Measure audiobook loudness in an extra pass. Direct encoding skips temporary WAV files." = "Buchlautheit in einem zusätzlichen Durchlauf messen. Bei Direktkodierung entfallen temporäre WAV-Dateien.";
+"Normalize the entire book to -18 LUFS, subject to peak headroom. Includes loudness analysis." = "Buchweit auf -18 LUFS angleichen, durch Spitzenreserve begrenzt; impliziert Analyse.";
+"Narrator, stored as the MP4 composer." = "Sprecher; wird als MP4-Komponist gespeichert.";
+"Audiobook series, stored as the MP4 grouping." = "Hörbuchreihe; wird als MP4-Gruppierung gespeichert.";
+"Volume number (1–65535)." = "Bandnummer (1–65535).";
+"Audio language as an ISO 639 code, such as eng or deu." = "Audiosprache als ISO-639-Code, z.B. deu oder eng.";
+"--format expects text or json." = "--format erwartet text oder json.";
+"Invalid --mode '%@'. Choose 'parallel' or 'standard'." = "Ungültiger --mode '%@'. Erlaubt: 'parallel' oder 'standard'.";
+"--import-workers expects a value from 1 to 8." = "--import-workers erwartet 1–8.";
+"Specify exactly one folder, one --project, or a sequence of --file options." = "Genau einen Ordner, --project oder eine Folge von --file angeben.";
+"--workers expects a value from 1 to 32." = "--workers erwartet 1–32.";
+"Invalid --bitrate '%@'. Use 8 to 320 kbit/s, such as '48k' or '64000'." = "Ungültige --bitrate '%@'. Erwartet werden 8 bis 320 kbit/s, z.B. '48k' oder '64000'.";
+"Invalid --samplerate %@. Use 8000–48000 Hz, such as 32000, 44100, or 48000." = "Ungültige --samplerate %@. Erlaubt: 8000–48000 Hz (z.B. 32000, 44100, 48000).";
+"Invalid --max-duration %@. Use 0 for no limit or a positive number of hours." = "Ungültige --max-duration %@. Erlaubt: 0 (unbegrenzt) oder eine positive Stundenzahl.";
+"--mono and --stereo cannot be used together." = "--mono und --stereo schließen sich gegenseitig aus.";
+"--cover and --no-cover cannot be used together." = "--cover und --no-cover schließen sich gegenseitig aus.";

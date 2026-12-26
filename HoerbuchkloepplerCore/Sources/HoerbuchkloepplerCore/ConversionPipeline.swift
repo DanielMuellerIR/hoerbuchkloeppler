@@ -60,7 +60,7 @@ struct ConversionPipeline: Sendable {
         guard !context.isCancelled else { return [] }
         guard let ffmpeg = ToolLocator.binaryURL(name: "ffmpeg") else {
             session.enqueueLog(
-                "ffmpeg wurde nicht gefunden (weder gebündelt noch im PATH/Homebrew/MacPorts). Bitte ./build.sh ausführen oder ffmpeg installieren.",
+                L10n.text("Couldn’t find ffmpeg in the app bundle, PATH, Homebrew, or MacPorts. Run ./build.sh or install ffmpeg."),
                 type: .error,
                 runID: context.id
             )
@@ -121,7 +121,7 @@ struct ConversionPipeline: Sendable {
             try OwnedTemporaryDirectory.create(directory)
         } catch {
             session.enqueueLog(
-                "Temporäres Arbeitsverzeichnis konnte nicht erstellt werden: \(error.localizedDescription)",
+                L10n.text("Couldn’t create the temporary working directory: \(error.localizedDescription)"),
                 type: .error,
                 runID: context.id
             )
@@ -160,7 +160,7 @@ struct ConversionPipeline: Sendable {
             context.discardStagedOutput(staging.url)
             if !context.isCancelled {
                 session.enqueueLog(
-                    "KRITISCHER FEHLER beim Erstellen von \(destination.lastPathComponent). Vorgang abgebrochen.",
+                    L10n.text("Critical error creating \(destination.lastPathComponent). Conversion stopped."),
                     type: .error,
                     runID: context.id
                 )
@@ -184,10 +184,10 @@ struct ConversionPipeline: Sendable {
         logStagedMediaInfo(staging.url)
         guard commit(staging, at: index) else { return nil }
 
-        session.enqueueLog("Datei erfolgreich erstellt!", type: .highlight, runID: context.id)
-        session.enqueueLog("Name: \(destination.lastPathComponent)", type: .info, runID: context.id)
-        session.enqueueLog("Pfad: \(destination.path)", type: .info, runID: context.id)
-        session.enqueueLog("Größe: \(FFmpegWrapper.formatFileSize(size))", type: .info, runID: context.id)
+        session.enqueueLog(L10n.text("File created successfully!"), type: .highlight, runID: context.id)
+        session.enqueueLog(L10n.text("Name: \(destination.lastPathComponent)"), type: .info, runID: context.id)
+        session.enqueueLog(L10n.text("Path: \(destination.path)"), type: .info, runID: context.id)
+        session.enqueueLog(L10n.text("Size: \(FFmpegWrapper.formatFileSize(size))"), type: .info, runID: context.id)
         return destination
     }
 
@@ -211,7 +211,7 @@ struct ConversionPipeline: Sendable {
             return staging
         } catch {
             session.enqueueLog(
-                "Temporäre Ausgabedatei konnte nicht exklusiv angelegt werden: \(error.localizedDescription)",
+                L10n.text("Couldn’t create the temporary output file with exclusive access: \(error.localizedDescription)"),
                 type: .error,
                 runID: context.id
             )
@@ -233,9 +233,9 @@ struct ConversionPipeline: Sendable {
             guard let output = String(data: data, encoding: .utf8)?
                 .trimmingCharacters(in: .whitespacesAndNewlines),
                   !output.isEmpty, !context.isCancelled else { return }
-            session.enqueueLog("--- MediaInfo Eigenschaften ---\n" + output, type: .dim, runID: context.id)
+            session.enqueueLog(L10n.text("--- MediaInfo properties ---\n") + output, type: .dim, runID: context.id)
             session.enqueueLog(
-                "Hinweis: MediaInfo labelt aac_at/CVBR fälschlicherweise als 'Bitrate-Modus: Constant'. Die Audiodaten sind dennoch durchgehend variables Apple CVBR.",
+                L10n.text("MediaInfo incorrectly reports the bitrate mode of aac_at/CVBR as “Constant”. The audio uses Apple constrained variable bitrate throughout."),
                 type: .dim,
                 runID: context.id
             )
@@ -243,16 +243,16 @@ struct ConversionPipeline: Sendable {
             break
         case .timedOut:
             session.enqueueVerboseLog(
-                "MediaInfo-Nachanalyse nach 10 Sekunden beendet; die fertige Ausgabe wird trotzdem übernommen.",
+                L10n.text("MediaInfo analysis timed out after 10 seconds. Saving the completed output anyway."),
                 runID: context.id
             )
         case .completed(let status, _):
             session.enqueueVerboseLog(
-                "MediaInfo-Nachanalyse mit Exit-Code \(status) übersprungen; die fertige Ausgabe wird trotzdem übernommen.",
+                L10n.text("MediaInfo analysis ended with exit code \(String(status)). Saving the completed output anyway."),
                 runID: context.id
             )
         case .failed(let reason):
-            session.enqueueVerboseLog("MediaInfo-Nachanalyse übersprungen: \(reason)", runID: context.id)
+            session.enqueueVerboseLog(L10n.text("Skipped MediaInfo analysis: \(reason)"), runID: context.id)
         }
     }
 
@@ -285,7 +285,7 @@ struct ConversionPipeline: Sendable {
                     )
                 }
                 session.enqueueLog(
-                    "Die frühere Ausgabe bleibt vorläufig als versteckte Sicherungsdatei liegen: \(staging.url.path)",
+                    L10n.text("The previous output has been kept as a hidden backup for now: \(staging.url.path)"),
                     type: .warning,
                     runID: context.id
                 )
@@ -295,7 +295,7 @@ struct ConversionPipeline: Sendable {
         } catch {
             context.handleCommitFailure(error, stagedURL: staging.url)
             session.enqueueLog(
-                "Ausgabe konnte nicht atomar übernommen werden: \(error.localizedDescription)",
+                L10n.text("Couldn’t move the output into place atomically: \(error.localizedDescription)"),
                 type: .error,
                 runID: context.id
             )

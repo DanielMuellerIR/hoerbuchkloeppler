@@ -160,8 +160,8 @@ struct LoudnessTests {
         )
         #expect(analysed.session.lastConversionSucceeded == true)
         #expect(FileManager.default.fileExists(atPath: analysed.output.path))
-        #expect(analysed.logs.contains { $0.contains("Analyse ohne Pegeländerung") })
-        #expect(!analysed.logs.contains { $0.contains("gemeinsamer Gain") })
+        #expect(analysed.logs.contains { $0.contains(expectedText("Analysis only, no level adjustment", de: "Analyse ohne Pegeländerung")) })
+        #expect(!analysed.logs.contains { $0.contains(expectedText("Gain across the book", de: "gemeinsamer Gain")) })
 
         // 2. Fehlgeschlagene reine Analyse: Die Auskunft entfällt, das Hörbuch
         //    entsteht trotzdem.
@@ -173,7 +173,7 @@ struct LoudnessTests {
         #expect(failedAnalysis.session.lastConversionSucceeded == true)
         #expect(FileManager.default.fileExists(atPath: failedAnalysis.output.path))
         #expect(failedAnalysis.logs.contains {
-            $0.contains("läuft ohne Messwert weiter")
+            $0.contains(expectedText("Continuing conversion without a measurement", de: "läuft ohne Messwert weiter"))
         })
 
         // 3. Fehlgeschlagene Angleichung: Der Nutzer wollte die Pegeländerung,
@@ -186,7 +186,7 @@ struct LoudnessTests {
         #expect(failedNormalisation.session.lastConversionSucceeded == false)
         #expect(!FileManager.default.fileExists(atPath: failedNormalisation.output.path))
         #expect(failedNormalisation.logs.contains {
-            $0.contains("Lautheitsanalyse fehlgeschlagen:")
+            $0.contains(expectedText("Loudness analysis failed:", de: "Lautheitsanalyse fehlgeschlagen:"))
         })
     }
 }

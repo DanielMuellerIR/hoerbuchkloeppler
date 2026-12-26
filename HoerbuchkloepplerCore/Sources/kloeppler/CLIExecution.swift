@@ -44,7 +44,7 @@ struct CLIExecution {
                 if !session.projectSourceIssues.isEmpty { throw ExitCode.failure }
             } else {
                 guard session.projectSourceIssues.isEmpty else {
-                    throw reportedFailure("Projektquellen fehlen oder wurden verändert.")
+                    throw reportedFailure(L10n.text("Project sources are missing or have changed."))
                 }
                 preparingConversion = true
                 try await convert(plan)
@@ -81,7 +81,7 @@ struct CLIExecution {
         guard FileManager.default.fileExists(atPath: options.folderPath, isDirectory: &isDirectory),
               isDirectory.boolValue else {
             if output.isJSON { try output.emitJSON(RunReport(event: .failed, phase: .input, progress: 0)) }
-            throw reportedFailure("Fehler: Der Pfad \(options.folderPath) existiert nicht oder ist kein Ordner.")
+            throw reportedFailure(L10n.text("Error: The path \(options.folderPath) does not exist or is not a folder."))
         }
         return URL(fileURLWithPath: options.folderPath)
     }
@@ -111,14 +111,14 @@ struct CLIExecution {
         }
         try throwIfInterrupted()
         if !session.lastImportFailures.isEmpty {
-            writeStandardError("Fehler: Der Import wurde vollständig verworfen:")
+            writeStandardError(L10n.text("Error: The entire import was discarded:"))
             for failure in session.lastImportFailures {
                 writeStandardError("  \(failure.sourceDescription): \(failure.message)")
             }
             throw ExitCode.failure
         }
         guard !session.audioFiles.isEmpty else {
-            throw reportedFailure("Fehler: Keine gültigen Audiodateien im Ordner gefunden.")
+            throw reportedFailure(L10n.text("Error: No valid audio files found in the folder."))
         }
     }
 
@@ -164,16 +164,16 @@ struct CLIExecution {
         do {
             values = try url.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
         } catch {
-            throw reportedFailure("❌ Cover-Datei konnte nicht geprüft werden: \(path)")
+            throw reportedFailure(L10n.text("❌ Couldn’t check the cover file: \(path)"))
         }
         let limit = CoverArtwork.maximumByteCount
         guard values.isRegularFile == true, let bytes = values.fileSize, bytes <= limit else {
             throw reportedFailure(
-                "❌ Cover muss eine reguläre Bilddatei mit höchstens \(limit / (1024 * 1024)) MiB sein: \(path)"
+                L10n.text("❌ The cover must be a regular image file no larger than \(limit / (1024 * 1024)) MiB: \(path)")
             )
         }
         guard session.selectCover(url: url) else {
-            throw reportedFailure("❌ Cover-Datei ist nicht als Bild lesbar: \(path)")
+            throw reportedFailure(L10n.text("❌ Couldn’t read the cover file as an image: \(path)"))
         }
     }
 
@@ -190,7 +190,7 @@ struct CLIExecution {
         )
         // Der nummerierte Suffix eines Split-Laufs gehört zum fertigen Namen.
         if let invalid = plan.outputURLs.first(where: { $0.lastPathComponent.utf8.count > Int(NAME_MAX) }) {
-            throw reportedFailure("❌ Ausgabe-Dateiname ist länger als \(NAME_MAX) UTF-8-Bytes: \(invalid.lastPathComponent)")
+            throw reportedFailure(L10n.text("❌ The output filename exceeds \(String(NAME_MAX)) UTF-8 bytes: \(invalid.lastPathComponent)"))
         }
         return plan
     }
@@ -202,7 +202,7 @@ struct CLIExecution {
         if output.isJSON {
             try output.emitJSON(await InspectionReport(session: session, outputs: plan.outputURLs))
         } else {
-            output.text("\(session.audioFiles.count) Kapitel, \(session.totalDuration) Sekunden")
+            output.text(L10n.text("Chapters: \(session.audioFiles.count), duration in seconds: \(String(session.totalDuration))"))
             for url in plan.outputURLs { output.text(url.path) }
             for issue in session.projectSourceIssues { output.text("\(issue.reason): \(issue.path)") }
         }
@@ -212,8 +212,8 @@ struct CLIExecution {
         if output.isJSON {
             try output.emitJSON(RunReport(event: .started, phase: .preparing, progress: 0, outputs: plan.outputURLs))
         }
-        output.text("Starte Konvertierung...")
-        output.text(plan.outputURLs.count == 1 ? "Zieldatei:" : "Zieldateien:")
+        output.text(L10n.text("Starting conversion…"))
+        output.text(plan.outputURLs.count == 1 ? L10n.text("Output file:") : L10n.text("Output files:"))
         for url in plan.outputURLs { output.text("  \(url.path)") }
         try confirmOverwrite(plan)
 
@@ -222,7 +222,7 @@ struct CLIExecution {
             throw ExitCode.failure
         }
         if case .rejected(let message) = FFmpegWrapper.startVerifiedConversion(session: session, plan: plan) {
-            throw reportedFailure("❌ Konvertierung konnte nicht gestartet werden: \(message)")
+            throw reportedFailure(L10n.text("❌ Couldn’t start conversion: \(message)"))
         }
         // Ein Signal zwischen Phasenwechsel und dem Core-Start findet erst
         // hier den neuen Kontext, dessen Arbeit es abbrechen soll.
@@ -244,24 +244,24 @@ struct CLIExecution {
         guard !existing.isEmpty else { return }
         let names = existing.map(\.lastPathComponent).joined(separator: ", ")
         if options.force {
-            output.text("⚠️ Vorhandene Zieldatei(en) werden überschrieben (--force): \(names)")
+            output.text(L10n.text("⚠️ Overwriting existing output files (--force): \(names)"))
             return
         }
         // Ohne sichtbares Terminal oder interaktive Eingabe hat die Frage
         // möglicherweise niemanden, der sie beantworten kann.
         guard isatty(FileHandle.standardInput.fileDescriptor) != 0,
               output.showsPromptInTerminal else {
-            throw reportedFailure("❌ Zieldatei(en) existieren bereits: \(names). Zum Überschreiben --force verwenden.")
+            throw reportedFailure(L10n.text("❌ Output already exists: \(names). Use --force to overwrite."))
         }
-        output.text("⚠️ Diese Zieldatei(en) existieren bereits: \(names)")
-        output.prompt("Möchten Sie die Dateien überschreiben? (j/N): ")
+        output.text(L10n.text("⚠️ The following output files already exist: \(names)"))
+        output.prompt(L10n.text("Overwrite existing files? (y/N): "))
         if let answer = readLine(unlessInterrupted: interrupts),
            answer.lowercased() == "j" || answer.lowercased() == "y" {
-            output.text("Datei wird überschrieben...")
+            output.text(L10n.text("Overwriting file…"))
             return
         }
         try throwIfInterrupted()
-        writeStandardError("Vorgang abgebrochen.")
+        writeStandardError(L10n.text("Operation canceled."))
         throw ExitCode(2)
     }
 
@@ -311,15 +311,15 @@ struct CLIExecution {
 
     private func reportConversionResult(_ plan: ConversionPlan) throws {
         if session.lastConversionSucceeded == true {
-            output.text(plan.outputURLs.count == 1 ? "🎉 Vorgang beendet. Datei:" : "🎉 Vorgang beendet. Dateien:")
+            output.text(plan.outputURLs.count == 1 ? L10n.text("🎉 Done. Output file:") : L10n.text("🎉 Done. Output files:"))
             for url in plan.outputURLs { output.text("  \(url.path)") }
             return
         }
         let completed = session.completedOutputURLs
         if completed.isEmpty {
-            writeStandardError("❌ Vorgang fehlgeschlagen. Es wurde keine gültige Datei erzeugt.")
+            writeStandardError(L10n.text("❌ Operation failed. No valid file was created."))
         } else {
-            writeStandardError("❌ Vorgang unvollständig. Erfolgreich erzeugte Datei(en):")
+            writeStandardError(L10n.text("❌ Operation incomplete. Successfully created:"))
             for url in completed { writeStandardError("  \(url.path)") }
         }
         throw ExitCode.failure
@@ -334,6 +334,6 @@ struct CLIExecution {
     private func announceInterrupt() {
         guard let signal = interrupts.takeUnannouncedSignal() else { return }
         let name = signal == SIGTERM ? "SIGTERM" : "SIGINT"
-        output.log("⚠️ \(name) empfangen. Lauf wird geordnet abgebrochen …")
+        output.log(L10n.text("⚠️ Received \(name). Canceling the run and cleaning up…"))
     }
 }

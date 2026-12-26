@@ -183,7 +183,7 @@ extension AudioFile {
         guard !shouldCancel(), !Task.isCancelled else { return .cancelled }
 
         guard let ffmpegURL = ToolLocator.binaryURL(name: "ffmpeg") else {
-            log("ffmpeg wurde nicht gefunden. Kapitel-Extraktion übersprungen.")
+            log(L10n.text("ffmpeg was not found. Skipping chapter extraction."))
             return .files([await fallbackFile()])
         }
 
@@ -258,31 +258,31 @@ extension AudioFile {
                     ProcessTerminator.terminateRemainingOwnedGroup(process)
                     guard !shouldCancel(), !cancellation.isCancelled else { return .cancelled }
                     guard !output.timedOut, processExited else {
-                        log("Kapitelanalyse für \(visibleURL.lastPathComponent) nach \(Int(chapterExtractionTimeout)) Sekunden abgebrochen. Datei wird übersprungen.")
+                        log(L10n.text("Chapter analysis for \(visibleURL.lastPathComponent) timed out after \(Int(chapterExtractionTimeout)) seconds. Skipping this file."))
                         return .failed(.chapterAnalysisTimedOut)
                     }
                     guard !output.readFailed else {
-                        return .fallback("Kapitelmetadaten aus \(visibleURL.lastPathComponent) konnten nicht vollständig gelesen werden. Nutze die Datei als ein Kapitel.")
+                        return .fallback(L10n.text("Couldn’t read all chapter metadata from \(visibleURL.lastPathComponent). Using the file as a single chapter."))
                     }
                     guard !output.exceededLimit else {
-                        return .fallback("Kapitelmetadaten in \(visibleURL.lastPathComponent) überschreiten 8 MiB. Nutze die Datei als ein Kapitel.")
+                        return .fallback(L10n.text("Chapter metadata in \(visibleURL.lastPathComponent) exceeds 8 MiB. Using the file as a single chapter."))
                     }
                     guard process.terminationStatus == 0 else {
-                        return .fallback("ffmpeg konnte Kapitel aus \(visibleURL.lastPathComponent) nicht vollständig lesen. Nutze die Datei als ein Kapitel.")
+                        return .fallback(L10n.text("ffmpeg couldn’t read all chapters from \(visibleURL.lastPathComponent). Using the file as a single chapter."))
                     }
 
                     guard let text = String(data: output.data, encoding: .utf8) else {
-                        return .fallback("FFMETADATA von \(visibleURL.lastPathComponent) nicht lesbar. Nutze die Datei als ein Kapitel.")
+                        return .fallback(L10n.text("Couldn’t read FFMETADATA from \(visibleURL.lastPathComponent). Using the file as a single chapter."))
                     }
                     let chapters = FFMetadata.decodeChapters(text)
                     guard !chapters.isEmpty else {
-                        return .fallback("Keine Kapitel in \(visibleURL.lastPathComponent) gefunden. Nutze die Datei als ein Kapitel.")
+                        return .fallback(L10n.text("No chapters found in \(visibleURL.lastPathComponent). Using the file as a single chapter."))
                     }
 
                     return .chapters(chapters)
                 } catch {
                     if shouldCancel() || cancellation.isCancelled { return .cancelled }
-                    return .fallback("Kapitel aus \(visibleURL.lastPathComponent) konnten nicht gelesen werden: \(error.localizedDescription)")
+                    return .fallback(L10n.text("Couldn’t read chapters from \(visibleURL.lastPathComponent): \(error.localizedDescription)"))
                 }
             }
             guard !shouldCancel(), !Task.isCancelled else { return .cancelled }
@@ -313,7 +313,7 @@ extension AudioFile {
 
                 var audioFiles: [AudioFile] = []
                 for (index, ch) in chapters.enumerated() {
-                    let title = ch.title.isEmpty ? "Kapitel \(index + 1)" : ch.title
+                    let title = ch.title.isEmpty ? L10n.text("Chapter \(String(index + 1))") : ch.title
                     // AudioFile.init klemmt Dauer/startTime auf endlich und >= 0.
                     audioFiles.append(AudioFile(
                         foundFile: file,
@@ -327,12 +327,12 @@ extension AudioFile {
             }
             guard !shouldCancel(), !Task.isCancelled else { return .cancelled }
             guard let resolvedChapters else {
-                log("Unvollständige Kapitelzeiten in \(visibleURL.lastPathComponent). Nutze die Datei als ein Kapitel.")
+                log(L10n.text("Incomplete chapter times in \(visibleURL.lastPathComponent). Using the file as a single chapter."))
                 let fallback = await fallbackFile()
                 guard !shouldCancel(), !Task.isCancelled else { return .cancelled }
                 return .files([fallback])
             }
-            log("\(resolvedChapters.count) Kapitel aus \(visibleURL.lastPathComponent) extrahiert.")
+            log(L10n.text("Chapters extracted: \(resolvedChapters.count) from \(visibleURL.lastPathComponent)."))
             return .files(resolvedChapters)
         } onCancel: {
             cancellation.cancel()

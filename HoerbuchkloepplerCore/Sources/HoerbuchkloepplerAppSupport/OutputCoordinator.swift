@@ -43,10 +43,16 @@ private struct PreparedExport {
 
 @MainActor
 public final class OutputCoordinator: ObservableObject {
-    public enum Activity: String {
-        case preparingPreview = "Ausgabevorschau wird vorbereitet …"
-        case checkingSources = "Projektquellen werden geprüft …"
-        case preparingStart = "Export wird vorbereitet …"
+    public enum Activity {
+        case preparingPreview, checkingSources, preparingStart
+
+        public var description: String {
+            switch self {
+            case .preparingPreview: L10n.text("Preparing output preview…")
+            case .checkingSources: L10n.text("Checking project sources…")
+            case .preparingStart: L10n.text("Preparing export…")
+            }
+        }
     }
 
     @Published private var preparedExport: PreparedExport?
@@ -66,7 +72,7 @@ public final class OutputCoordinator: ObservableObject {
         let panel = NSSavePanel()
         // Der Dateidialog muss dieselbe Endung vorschlagen wie der Export.
         panel.allowedContentTypes = [UTType(filenameExtension: "m4b") ?? .mpeg4Movie]
-        panel.nameFieldStringValue = session.title.isEmpty ? "Hörbuch" : session.title
+        panel.nameFieldStringValue = session.title.isEmpty ? L10n.text("Audiobook") : session.title
         panel.canCreateDirectories = true
         presentation.present(panel) { [weak self, weak presentation] response in
             guard response == .OK, let url = panel.url, let self, let presentation else { return }
@@ -166,7 +172,7 @@ public final class OutputCoordinator: ObservableObject {
 
     private func canProceed(_ bookmark: ExportBookmark, session: ConversionSession, coverDrop: CoverDropCoordinator) -> Bool {
         guard isCurrent(bookmark, session: session, coverDrop: coverDrop) else {
-            conversionStartError = "Das Hörbuch wurde geändert oder wird bearbeitet. Erstellen Sie die Ausgabevorschau erneut."
+            conversionStartError = L10n.text("The audiobook has changed or is being edited. Create a new output preview.")
             return false
         }
         return true

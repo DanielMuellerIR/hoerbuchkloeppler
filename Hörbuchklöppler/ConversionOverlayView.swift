@@ -13,7 +13,7 @@ struct ConversionOverlayView: View {
                 VStack(spacing: 0) {
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Konvertierungsprotokoll").font(.headline)
+                            Text(L10n.text("Conversion Log")).font(.headline)
                             Text(session.conversionPhase)
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
@@ -24,7 +24,7 @@ struct ConversionOverlayView: View {
                             pasteboard.clearContents()
                             pasteboard.setString(session.logString, forType: .string)
                         } label: {
-                            Label("Protokoll kopieren", systemImage: "doc.on.doc")
+                            Label(L10n.text("Copy Log"), systemImage: "doc.on.doc")
                         }
                         .disabled(session.logString.isEmpty)
                     }
@@ -64,9 +64,9 @@ struct ConversionOverlayView: View {
                 .frame(maxWidth: 800, maxHeight: 550)
 
                 VStack(alignment: .leading) {
-                    ProgressView("Gesamtfortschritt", value: session.progress)
+                    ProgressView(L10n.text("Overall Progress"), value: session.progress)
                     if !session.isConverting {
-                        Text(session.lastConversionSucceeded == true ? "Alle Ausgaben erfolgreich" : (session.completedOutputURLs.isEmpty ? "Keine erfolgreiche Ausgabe" : "Teilerfolg: Einige Ausgaben wurden erstellt"))
+                        Text(session.lastConversionSucceeded == true ? L10n.text("All files created successfully") : (session.completedOutputURLs.isEmpty ? L10n.text("No files created") : L10n.text("Only some files were created")))
                         // Bei einem Auto-Split entstehen leicht ein Dutzend
                         // Einträge. Ohne eigenen Rahmen drängten sie den
                         // „Schließen"-Knopf aus dem Fenster — und das Overlay
@@ -74,7 +74,7 @@ struct ConversionOverlayView: View {
                         ScrollView {
                             VStack(alignment: .leading) {
                                 ForEach(session.completedOutputURLs, id: \.self) { url in
-                                    Button("Im Finder zeigen: \(url.lastPathComponent)") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
+                                    Button(L10n.text("Show in Finder: \(url.lastPathComponent)")) { NSWorkspace.shared.activateFileViewerSelecting([url]) }
                                 }
                             }.frame(maxWidth: .infinity, alignment: .leading)
                         }.frame(maxHeight: 120)
@@ -83,12 +83,12 @@ struct ConversionOverlayView: View {
                 HStack {
                     Spacer()
                     if session.isConverting {
-                        Button("Vorgang abbrechen") { FFmpegWrapper.cancelConversion(session: session) }
+                        Button(L10n.text("Cancel Conversion")) { FFmpegWrapper.cancelConversion(session: session) }
                             .buttonStyle(.bordered)
                             .foregroundColor(.red)
                             .controlSize(.large)
                     } else {
-                        Button("Schließen") { session.forceCloseOverlay() }
+                        Button(L10n.text("Close")) { session.forceCloseOverlay() }
                             .buttonStyle(.borderedProminent)
                             .controlSize(.large)
                     }
@@ -103,7 +103,7 @@ struct ConversionOverlayView: View {
     private var segmentProgress: some View {
         let segments = session.segmentProgress.sorted { $0.key < $1.key }
         return VStack(alignment: .leading, spacing: 12) {
-            Text("Segmentfortschritt")
+            Text(L10n.text("Segment Progress"))
                 .font(.system(size: 11, weight: .bold, design: .monospaced))
                 .foregroundStyle(Color(nsColor: .systemYellow))
                 .padding(.top, 10)

@@ -87,7 +87,7 @@ enum FFmpegMuxer {
             try FFMetadata.encodeChapters(group: group).write(to: metaFile, atomically: true, encoding: .utf8)
         } catch {
             session.enqueueLog(
-                "Steuerdateien konnten nicht geschrieben werden: \(error.localizedDescription)",
+                L10n.text("Couldn’t write control files: \(error.localizedDescription)"),
                 type: .error, runID: context.id
             )
             return false
@@ -111,12 +111,12 @@ enum FFmpegMuxer {
         let phase: ConversionPhase
         switch audioMode {
         case .encodeAAC:
-            logMessage = "Starte komplette Apple CVBR Kodierung..."
-            progressTitle = "Apple AAC Encoding"
+            logMessage = L10n.text("Starting full Apple CVBR encoding…")
+            progressTitle = L10n.text("Apple AAC encoding")
             phase = .encoding
         case .streamCopy:
-            logMessage = "Finaler Stream-Copy & MP4-Muxing gestartet..."
-            progressTitle = "Finaler Zusammenbau"
+            logMessage = L10n.text("Starting final stream copy and MP4 muxing…")
+            progressTitle = L10n.text("Final assembly")
             phase = .muxing
         }
 
@@ -174,7 +174,7 @@ enum FFmpegMuxer {
             case .retry(let larger):
                 guard !context.isCancelled, let staging, staging.resetForRetry() else { return false }
                 session.enqueueLog(
-                    "MP4-Index größer als erwartet. Wiederhole den letzten Schritt mit mehr Platz für den Index.",
+                    L10n.text("The MP4 index is larger than expected. Retrying the final step with more space for the index."),
                     type: .warning, runID: context.id
                 )
                 reservation = larger
@@ -204,7 +204,7 @@ enum FFmpegMuxer {
         let pipe = Pipe()
         process.standardError = pipe
         session.enqueueVerboseLog(
-            "Führe Final-Prozess aus: ffmpeg \(args.joined(separator: " "))",
+            L10n.text("Running the final command: ffmpeg \(args.joined(separator: " "))"),
             runID: context.id
         )
 
@@ -213,7 +213,7 @@ enum FFmpegMuxer {
         do {
             if let staging, !staging.stillOwnsProtectedOutput() {
                 session.enqueueLog(
-                    "Geschützte temporäre Ausgabe wurde vor dem ffmpeg-Start ausgetauscht.",
+                    L10n.text("The protected temporary output was replaced before ffmpeg started."),
                     type: .error,
                     runID: context.id
                 )
@@ -241,7 +241,7 @@ enum FFmpegMuxer {
             if context.isCancelled { return .failed }
             if hadBackgroundProcesses {
                 session.enqueueLog(
-                    "KRITISCHER FEHLER: Werkzeug meldete Exit, ließ aber Hintergrundprozesse zurück. Die Ausgabe wird nicht übernommen.",
+                    L10n.text("Critical error: The tool exited with background processes still running. Discarding the output."),
                     type: .error,
                     runID: context.id
                 )
@@ -249,7 +249,7 @@ enum FFmpegMuxer {
             }
             if outputReader.joinTimedOut || outputReader.failedToReadOutput {
                 session.enqueueLog(
-                    "KRITISCHER FEHLER: Werkzeugausgabe blieb unvollständig. Die Ausgabe wird nicht übernommen.",
+                    L10n.text("Critical error: The tool returned incomplete output. Discarding the output."),
                     type: .error,
                     runID: context.id
                 )
@@ -274,8 +274,7 @@ enum FFmpegMuxer {
             }
             let suffix = details.map { $0.isEmpty ? "" : "\n\($0)" } ?? ""
             session.enqueueLog(
-                "KRITISCHER FEHLER beim finalen Zusammenfügen. "
-                + "Exit-Code: \(process.terminationStatus)\(suffix)",
+                L10n.text("Critical error during final assembly. Exit code: \(String(process.terminationStatus))\(suffix)"),
                 type: .error,
                 runID: context.id
             )
@@ -283,7 +282,7 @@ enum FFmpegMuxer {
         } catch {
             if !context.isCancelled {
                 session.enqueueLog(
-                    "KRITISCHER FEHLER: \(error.localizedDescription)",
+                    L10n.text("Critical error: \(error.localizedDescription)"),
                     type: .error,
                     runID: context.id
                 )
@@ -308,7 +307,7 @@ enum FFmpegMuxer {
                 return coverURL.path
             } catch {
                 session.enqueueLog(
-                    "Eingebettetes Cover konnte nicht zwischengespeichert werden — Output ohne Cover.",
+                    L10n.text("Couldn’t cache the embedded cover. Creating the output without a cover."),
                     type: .warning,
                     runID: runID
                 )

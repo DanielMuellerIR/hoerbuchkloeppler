@@ -200,7 +200,7 @@ struct OutputSafetyTests {
 
         #expect(FileManager.default.fileExists(atPath: decoyDirectory.path))
         #expect(FileManager.default.fileExists(atPath: payload.path))
-        #expect(logs.snapshot().contains { $0.contains("Unmarkierter Staging-Eintrag") })
+        #expect(logs.snapshot().contains { $0.contains(expectedText("Unmarked staging item", de: "Unmarkierter Staging-Eintrag")) })
     }
 
     @Test("Ein nach der Typprüfung eingesetzter Ordner wird nicht rekursiv gelöscht")
@@ -297,13 +297,13 @@ struct OutputSafetyTests {
             executableURL: try #require(ToolLocator.binaryURL(name: "ffmpeg"))
         )
         for _ in 0..<10 where !session.eventLogs.contains(where: {
-            $0.message.contains("Exit-Code")
+            $0.message.contains(expectedText("Exit code", de: "Exit-Code"))
         }) {
             await Task.yield()
         }
 
         #expect(!succeeded)
-        let failure = session.eventLogs.first { $0.message.contains("Exit-Code") }?.message
+        let failure = session.eventLogs.first { $0.message.contains(expectedText("Exit code", de: "Exit-Code")) }?.message
         #expect(failure?.contains("Unrecognized option") == true)
     }
 
@@ -348,13 +348,13 @@ struct OutputSafetyTests {
             executableURL: wrapper
         )
         for _ in 0..<10 where !session.eventLogs.contains(where: {
-            $0.message.contains("unvollständig")
+            $0.message.contains(expectedText("incomplete", de: "unvollständig"))
         }) {
             await Task.yield()
         }
 
         #expect(!succeeded)
-        #expect(session.eventLogs.contains { $0.message.contains("unvollständig") })
+        #expect(session.eventLogs.contains { $0.message.contains(expectedText("incomplete", de: "unvollständig")) })
     }
 
     @Test("Finaler Wrapper-Exit mit Hintergrund-Encoder gilt nicht als Erfolg")
@@ -401,7 +401,7 @@ struct OutputSafetyTests {
             try await Task.sleep(for: .milliseconds(10))
         }
         for _ in 0..<10 where !session.eventLogs.contains(where: {
-            $0.message.contains("Hintergrundprozesse")
+            $0.message.contains(expectedText("background processes", de: "Hintergrundprozesse"))
         }) {
             await Task.yield()
         }
@@ -409,7 +409,7 @@ struct OutputSafetyTests {
         #expect(!succeeded)
         #expect(Darwin.kill(childPID, 0) == -1 && errno == ESRCH)
         #expect(session.eventLogs.contains {
-            $0.message.contains("Hintergrundprozesse")
+            $0.message.contains(expectedText("background processes", de: "Hintergrundprozesse"))
         })
     }
 }
@@ -441,7 +441,7 @@ struct StagingTransactionTests {
             Issue.record("Geänderter Zielplan wurde trotzdem gestartet")
             return
         }
-        #expect(message.contains("seit der Bestätigung verändert"))
+        #expect(message.contains(expectedText("changed since confirmation", de: "seit der Bestätigung verändert")))
         #expect(!session.showOverlay)
         #expect(session.lastConversionSucceeded == false)
     }

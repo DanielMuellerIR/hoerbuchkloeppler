@@ -134,8 +134,9 @@ missing = [line for line in written if line not in flat]
 assert not missing, f"{len(missing)} von {len(written)} Logzeilen fehlen im Endbild: {missing[:3]}"
 
 assert sent, "Der Lauf zeigte nie einen Fortschrittsbalken — SIGINT kam nie an"
-assert "SIGINT empfangen" in raw, "CLI hat den Abbruch nie gemeldet"
-assert "SIGINT empfangen" in flat, "Abbruchmeldung wurde vom Statusblock überschrieben"
+interrupt = "SIGINT empfangen" if "SIGINT empfangen" in raw else "Received SIGINT"
+assert interrupt in raw, "CLI hat den Abbruch nie gemeldet"
+assert interrupt in flat, "Abbruchmeldung wurde vom Statusblock überschrieben"
 assert exit_code == 130, f"SIGINT muss Exit 130 liefern, war {exit_code}"
 
 print(f"VERIFIED {len(written)} Logzeilen im Endbild, Exit {exit_code}", flush=True)
@@ -171,7 +172,7 @@ def verify_overwrite(answer: bytes | None, expected_exit: int) -> None:
                 except OSError:
                     child.wait(timeout=5)
                     break
-            if not answered and b"(j/N): " in transcript:
+            if not answered and (b"(j/N): " in transcript or b"(y/N): " in transcript):
                 if answer is None:
                     child.send_signal(signal.SIGINT)
                 else:
@@ -209,7 +210,7 @@ try:
         )
         errors.seek(0)
         diagnostics = errors.read()
-    assert result.returncode == 1 and "--force" in diagnostics and "(j/N)" not in diagnostics, diagnostics
+    assert result.returncode == 1 and "--force" in diagnostics and not re.search(r"\([jy]/N\)", diagnostics), diagnostics
     assert existing_output.read_bytes() == original_bytes
 finally:
     os.close(slave)

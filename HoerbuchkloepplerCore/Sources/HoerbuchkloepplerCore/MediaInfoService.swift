@@ -21,7 +21,7 @@ enum MediaInfoService {
         context: ToolProcessContext
     ) -> String {
         guard let executableURL else {
-            return "MediaInfo wurde auf diesem System nicht gefunden."
+            return L10n.text("MediaInfo was not found on this system.")
         }
         switch ProcessRunner.capture(
             executableURL: executableURL,
@@ -31,17 +31,17 @@ enum MediaInfoService {
         ) {
         case .completed(let status, let data) where status == 0:
             guard !data.isEmpty else {
-                return "MediaInfo hat keine Informationen geliefert."
+                return L10n.text("MediaInfo returned no information.")
             }
-            return decodeText(from: data) ?? "Dekodierung fehlgeschlagen."
+            return decodeText(from: data) ?? L10n.text("Decoding failed.")
         case .timedOut:
-            return "MediaInfo wurde nach 10 Sekunden beendet."
+            return L10n.text("MediaInfo timed out after 10 seconds.")
         case .cancelled:
-            return "MediaInfo-Abfrage wurde abgebrochen."
+            return L10n.text("The MediaInfo query was canceled.")
         case .completed(let status, _):
-            return "MediaInfo endete mit Exit-Code \(status)."
+            return L10n.text("MediaInfo ended with exit code \(String(status)).")
         case .failed(let reason):
-            return "Fehler: \(reason)"
+            return L10n.text("Error: \(reason)")
         }
     }
 

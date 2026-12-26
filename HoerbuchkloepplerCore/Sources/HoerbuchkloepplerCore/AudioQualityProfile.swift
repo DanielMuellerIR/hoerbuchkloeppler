@@ -5,9 +5,9 @@ public enum AudioQualityProfile: String, CaseIterable, Identifiable, Sendable {
     public var id: String { rawValue }
     public var title: String {
         switch self {
-        case .speechCompact: return "Sprache kompakt · Mono, 48k, 32 kHz"
-        case .speechClear: return "Sprache detailreich · Mono, 96k, 44,1 kHz"
-        case .music: return "Musik und Hörspiel · Stereo, 192k, 48 kHz"
+        case .speechCompact: return L10n.text("Compact speech · Mono, 48k, 32 kHz")
+        case .speechClear: return L10n.text("Detailed speech · Mono, 96k, 44.1 kHz")
+        case .music: return L10n.text("Music and audio drama · Stereo, 192k, 48 kHz")
         }
     }
     public func applying(to original: AudioSettings) -> AudioSettings {

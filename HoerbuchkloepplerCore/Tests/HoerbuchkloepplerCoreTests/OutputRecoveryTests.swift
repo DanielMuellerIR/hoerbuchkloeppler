@@ -936,7 +936,7 @@ struct CancelledOutputCleanupTests {
         context.discardStagedOutput(staging)
 
         #expect(FileManager.default.fileExists(atPath: inhalt.path))
-        #expect(logs.snapshot().contains { $0.contains("Besitzer-Markierung") })
+        #expect(logs.snapshot().contains { $0.contains(expectedText("ownership marker", de: "Besitzer-Markierung")) })
     }
 
     @Test("cancel löscht einen untergeschobenen Ordner nicht rekursiv")

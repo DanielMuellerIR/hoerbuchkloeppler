@@ -45,30 +45,29 @@ public struct AudioImportFailure: Equatable, Sendable {
         case .file(let url):
             return url.lastPathComponent
         case .dropItem(let position, let total):
-            return total > 1 ? "Drop-Element \(position) von \(total)" : "Drop-Element \(position)"
+            return total > 1 ? L10n.text("Dropped item \(position) of \(total)") : L10n.text("Dropped item \(position)")
         }
     }
 
     public var message: String {
         switch reason {
         case .unreadableDuration:
-            return "Keine positive Audiodauer lesbar"
+            return L10n.text("Couldn’t read a positive audio duration")
         case .durationOverflow:
-            return "Verdacht auf 32-Bit-Überlauf der MP4-Dauer. Die AAC-Pakete enthalten deutlich mehr Audio. "
-                + "Bitte die Quelle vor dem Import prüfen, sonst könnte Ton fehlen"
+            return L10n.text("Possible 32-bit overflow in the MP4 duration. The AAC packets contain significantly more audio. Check the source before importing to avoid losing audio")
         case .noAudioTrack:
-            return "Kein lesbarer Audio-Stream enthalten"
+            return L10n.text("No readable audio stream")
         case .chapterAnalysisTimedOut:
-            return "Kapitelanalyse hat das Zeitlimit überschritten"
+            return L10n.text("Chapter analysis timed out")
         case .analysisFailed:
-            return "Audioanalyse fehlgeschlagen"
+            return L10n.text("Audio analysis failed")
         case .sourceChanged:
-            return "Quelldatei wurde während der Analyse verändert"
+            return L10n.text("The source file changed during analysis")
         case .providerLoadFailed(let details):
             if let details, !details.isEmpty {
-                return "Datei-URL konnte nicht geladen werden (\(details))"
+                return L10n.text("Couldn’t load the file URL (\(details))")
             }
-            return "Datei-URL konnte nicht geladen werden"
+            return L10n.text("Couldn’t load the file URL")
         }
     }
 

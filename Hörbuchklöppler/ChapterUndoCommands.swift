@@ -1,3 +1,4 @@
+import HoerbuchkloepplerCore
 import AppKit
 import HoerbuchkloepplerAppSupport
 import SwiftUI
@@ -7,10 +8,10 @@ struct ChapterUndoCommands: Commands {
 
     var body: some Commands {
         CommandGroup(replacing: .undoRedo) {
-            Button("Rückgängig") { router?.undo() }
+            Button(L10n.text("Undo")) { router?.undo() }
                 .keyboardShortcut("z", modifiers: .command)
                 .disabled(router?.canUndo != true)
-            Button("Wiederholen") { router?.redo() }
+            Button(L10n.text("Redo")) { router?.redo() }
                 .keyboardShortcut("z", modifiers: [.command, .shift])
                 .disabled(router?.canRedo != true)
         }

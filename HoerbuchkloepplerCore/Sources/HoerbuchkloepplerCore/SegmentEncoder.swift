@@ -126,7 +126,7 @@ struct SegmentEncoder: Sendable {
         let individualProgress = mode.showsIndividualProgress
 
         session.enqueueSegmentReset(
-            title: individualProgress ? nil : "Audio-Dekodierung (WAV)",
+            title: individualProgress ? nil : L10n.text("Audio decoding (WAV)"),
             phase: individualProgress ? .encoding : .decoding,
             runID: context.id
         )
@@ -198,7 +198,7 @@ struct SegmentEncoder: Sendable {
         let number = index + 1
         let arguments = mode.arguments(for: file, output: output, settings: settings)
         session.enqueueVerboseLog(
-            "Starte Segment \(number): ffmpeg \(arguments.joined(separator: " "))",
+            L10n.text("Starting segment \(number): ffmpeg \(arguments.joined(separator: " "))"),
             runID: context.id
         )
 
@@ -212,7 +212,7 @@ struct SegmentEncoder: Sendable {
         do {
             guard try context.run(process) else { return .stopped }
         } catch {
-            return .failed("Prozess-Fehler bei Segment \(number): \(error.localizedDescription)")
+            return .failed(L10n.text("Process error in segment \(number): \(error.localizedDescription)"))
         }
         defer { context.unregister(process) }
         try? pipe.fileHandleForWriting.close()
@@ -229,16 +229,16 @@ struct SegmentEncoder: Sendable {
         let reportsExitFailure = (status != 0 || hadBackgroundProcesses) && context.failSegments()
         let stderr = reader.waitUntilEOF(timeout: 0.25)
         if reportsExitFailure {
-            let descendants = "Segment \(number) ließ nach dem Werkzeug-Exit Hintergrundprozesse zurück; der Batch wird verworfen."
+            let descendants = L10n.text("Segment \(number) left background processes running after the tool exited. Discarding the batch.")
             let message: String
             if status == 0 {
                 message = descendants
             } else {
                 let diagnostic = String(data: stderr, encoding: .utf8)?
                     .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-                let details = diagnostic.isEmpty ? "Unbekannter FFmpeg-Fehler" : diagnostic
+                let details = diagnostic.isEmpty ? L10n.text("Unknown FFmpeg error") : diagnostic
                 let explanation = hadBackgroundProcesses ? "\n\(descendants)" : ""
-                message = "Segment \(number) fehlgeschlagen (Exit-Code \(status)):\n\(details)\(explanation)"
+                message = L10n.text("Segment \(number) failed (exit code \(String(status))):\n\(details)\(explanation)")
             }
             session.enqueueLog(message, type: .error, runID: context.id)
             return .stopped
@@ -246,7 +246,7 @@ struct SegmentEncoder: Sendable {
         // Erst nach dem Reader-Join darf die Anzeige in die nächste Phase wechseln.
         guard context.canRunSegments else { return .stopped }
         if reader.joinTimedOut || reader.failedToReadOutput {
-            return .failed("Segment \(number) lieferte keine vollständige Werkzeugausgabe; der Batch wird verworfen.")
+            return .failed(L10n.text("Segment \(number) returned incomplete tool output. Discarding the batch."))
         }
 
         do {
@@ -257,7 +257,7 @@ struct SegmentEncoder: Sendable {
             return .failed("\(error.localizedDescription)")
         }
         guard FileSystemEntry.nonemptyFileSize(output) != nil else {
-            return .failed("Zieldatei Segment \(number) ist leer oder fehlt.")
+            return .failed(L10n.text("The output file for segment \(number) is empty or missing."))
         }
         return .completed(output)
     }

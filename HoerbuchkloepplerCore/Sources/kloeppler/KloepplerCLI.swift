@@ -78,98 +78,98 @@ struct CLIOptions: Sendable {
 struct KloepplerCLI: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "kloeppler",
-        abstract: "Ein Kommandozeilen-Tool zum Generieren von M4B Hörbüchern aus Audiodateien."
+        abstract: L10n.text("Create M4B audiobooks from audio files.")
     )
 
-    @Argument(help: "Der absolute Pfad zum Ordner, der die Audiodateien enthält.")
+    @Argument(help: ArgumentHelp(L10n.text("Absolute path to the folder containing the audio files.")))
     var folderPath: String?
 
-    @Option(name: .long, help: "Versioniertes .hkproject mit bearbeiteter Reihenfolge öffnen.")
+    @Option(name: .long, help: ArgumentHelp(L10n.text("Open a versioned .hkproject with a custom chapter order.")))
     var project: String?
 
-    @Option(name: .customLong("file"), parsing: .singleValue, help: "Audiodatei in expliziter Reihenfolge; Option je Datei wiederholen.")
+    @Option(name: .customLong("file"), parsing: .singleValue, help: ArgumentHelp(L10n.text("Add an audio file in the specified order. Repeat for each file.")))
     var files: [String] = []
 
-    @Flag(name: .long, help: "Quellen analysieren und Ausgabeplanung anzeigen, ohne Dateien anzulegen.")
+    @Flag(name: .long, help: ArgumentHelp(L10n.text("Analyze sources and preview the output plan without creating files.")))
     var inspect = false
 
-    @Option(name: .long, help: "Ausgabeformat text oder json; Konvertierungen liefern mit json versionierte JSON-Laufereignisse.")
+    @Option(name: .long, help: ArgumentHelp(L10n.text("Output format: text or json. In JSON mode, conversions emit versioned events.")))
     var format: CLIOption<CLIOutputFormat> = .accepted(.text)
 
-    @Option(name: .shortAndLong, help: "Der Kodierungsmodus: 'parallel' (Performance) oder 'standard' (Sequenziell).")
+    @Option(name: .shortAndLong, help: ArgumentHelp(L10n.text("Encoding mode: 'parallel' for performance or 'standard' for sequential encoding.")))
     var mode: CLIOption<CLIEncodingMode>?
 
-    @Option(name: .long, help: "Die Ziel-Bitrate, z.B. '48k' oder '64k'.")
+    @Option(name: .long, help: ArgumentHelp(L10n.text("Target bitrate, such as '48k' or '64k'.")))
     var bitrate: String?
 
-    @Option(name: .long, help: "Die Abtastrate (Sample Rate) in Hz, z.B. 48000.")
+    @Option(name: .long, help: ArgumentHelp(L10n.text("Sample rate in Hz, such as 48000.")))
     var samplerate: Int?
 
-    @Option(name: .long, help: "Maximale Dauer pro Ausgabedatei in Stunden. Längere Bücher werden auf -01, -02 ... aufgeteilt (0 = unbegrenzt).")
+    @Option(name: .long, help: ArgumentHelp(L10n.text("Maximum hours per output file. Longer books are split into numbered parts (-01, -02, …). Use 0 for no limit.")))
     var maxDuration: Int?
 
-    @Option(name: .long, help: "Setzt den Buchtitel explizit (überschreibt die aus den Tags erkannten Kandidaten). Wird auch für den Ausgabe-Dateinamen verwendet.")
+    @Option(name: .long, help: ArgumentHelp(L10n.text("Override the book title from the tags. Also used for the output filename.")))
     var title: String?
 
-    @Option(name: .long, help: "Setzt den Autor explizit (überschreibt die aus den Tags erkannten Kandidaten, z.B. wenn dort Übersetzer mit drinstehen).")
+    @Option(name: .long, help: ArgumentHelp(L10n.text("Override the author from the tags, for example to remove translator credits.")))
     var author: String?
 
-    @Option(name: .long, help: "Setzt das Genre explizit.")
+    @Option(name: .long, help: ArgumentHelp(L10n.text("Set the genre.")))
     var genre: String?
 
-    @Option(name: .long, help: "Verwendet die angegebene Bilddatei als Cover.")
+    @Option(name: .long, help: ArgumentHelp(L10n.text("Use the specified image file as the cover.")))
     var cover: String?
 
-    @Flag(name: .long, help: "Erzeugt das Hörbuch ohne Cover, auch wenn die Quelle eines enthält.")
+    @Flag(name: .long, help: ArgumentHelp(L10n.text("Create the audiobook without a cover, even if the source contains one.")))
     var noCover: Bool = false
 
-    @Flag(name: .long, help: "Kodiert das Hörbuch in Mono.")
+    @Flag(name: .long, help: ArgumentHelp(L10n.text("Encode in mono.")))
     var mono: Bool = false
 
-    @Flag(name: .long, help: "Kodiert das Hörbuch in Stereo.")
+    @Flag(name: .long, help: ArgumentHelp(L10n.text("Encode in stereo.")))
     var stereo: Bool = false
 
-    @Option(name: [.short, .long], help: "Ausgabeziel: Ordner (Datei heißt dann <Titel>.m4b) oder vollständiger .m4b-Pfad. Ohne Angabe landet die Datei wie bisher im Eltern-Ordner der Quelle — bei Quellen auf vollen/schreibgeschützten Datenträgern ist --output nötig.")
+    @Option(name: [.short, .long], help: ArgumentHelp(L10n.text("Output folder (creates <Title>.m4b) or full .m4b path. Defaults to the parent folder of the source. Specify --output if the source volume is full or read-only.")))
     var output: String?
 
-    @Flag(name: .shortAndLong, help: "Aktiviert ausführliches Logging aller Pfade und Vorgänge.")
+    @Flag(name: .shortAndLong, help: ArgumentHelp(L10n.text("Log all paths and operations in detail.")))
     var verbose: Bool = false
 
-    @Flag(name: .shortAndLong, help: "Überschreibt die Ausgabedatei ohne Nachfrage.")
+    @Flag(name: .shortAndLong, help: ArgumentHelp(L10n.text("Overwrite output files without asking.")))
     var force: Bool = false
 
-    @Option(name: .long, help: "Maximale Encoding-Prozesse (1–32); automatisch höchstens vier.")
+    @Option(name: .long, help: ArgumentHelp(L10n.text("Maximum concurrent encoding processes (1–32). Automatic mode uses up to four.")))
     var workers: Int?
-    @Option(name: .long, help: "Gleichzeitige Quellanalysen (1–8, Default 4).")
+    @Option(name: .long, help: ArgumentHelp(L10n.text("Concurrent source analyses (1–8, default 4).")))
     var importWorkers: Int?
 
-    @Flag(name: .long, help: "Buchlautheit in einem zusätzlichen Durchlauf messen. Bei Direktkodierung entfallen temporäre WAV-Dateien.")
+    @Flag(name: .long, help: ArgumentHelp(L10n.text("Measure audiobook loudness in an extra pass. Direct encoding skips temporary WAV files.")))
     var analyzeLoudness = false
-    @Flag(name: .long, help: "Buchweit auf -18 LUFS angleichen, durch Spitzenreserve begrenzt; impliziert Analyse.")
+    @Flag(name: .long, help: ArgumentHelp(L10n.text("Normalize the entire book to -18 LUFS, subject to peak headroom. Includes loudness analysis.")))
     var normalizeLoudness = false
-    @Option(name: .long, help: "Sprecher; wird als MP4-Komponist gespeichert.")
+    @Option(name: .long, help: ArgumentHelp(L10n.text("Narrator, stored as the MP4 composer.")))
     var narrator: String?
-    @Option(name: .long, help: "Hörbuchreihe; wird als MP4-Gruppierung gespeichert.")
+    @Option(name: .long, help: ArgumentHelp(L10n.text("Audiobook series, stored as the MP4 grouping.")))
     var series: String?
-    @Option(name: .long, help: "Bandnummer (1–65535).")
+    @Option(name: .long, help: ArgumentHelp(L10n.text("Volume number (1–65535).")))
     var volumeNumber: String?
-    @Option(name: .long, help: "Audiosprache als ISO-639-Code, z.B. deu oder eng.")
+    @Option(name: .long, help: ArgumentHelp(L10n.text("Audio language as an ISO 639 code, such as eng or deu.")))
     var language: String?
 
     private var validatedFormat: CLIOutputFormat {
         get throws {
-            try format.validated { _ in "--format erwartet text oder json." }
+            try format.validated { _ in L10n.text("--format expects text or json.") }
         }
     }
 
     private var validatedMode: CLIEncodingMode? {
         get throws {
-            try mode?.validated { "Ungültiger --mode '\($0)'. Erlaubt: 'parallel' oder 'standard'." }
+            try mode?.validated { L10n.text("Invalid --mode '\($0)'. Choose 'parallel' or 'standard'.") }
         }
     }
 
     func validate() throws {
-        if let importWorkers, !(1...8).contains(importWorkers) { throw ValidationError("--import-workers erwartet 1–8.") }
+        if let importWorkers, !(1...8).contains(importWorkers) { throw ValidationError(L10n.text("--import-workers expects a value from 1 to 8.")) }
         // ArgumentParser meldet auch ungültige Projekt-Metadaten als Usage-Fehler.
         if let language {
             do { _ = try BookMetadata.outputLanguage(language) }
@@ -181,24 +181,24 @@ struct KloepplerCLI: AsyncParsableCommand {
         }
         _ = try validatedFormat
         guard (folderPath != nil ? 1 : 0) + (project != nil ? 1 : 0) + (!files.isEmpty ? 1 : 0) == 1 else {
-            throw ValidationError("Genau einen Ordner, --project oder eine Folge von --file angeben.")
+            throw ValidationError(L10n.text("Specify exactly one folder, one --project, or a sequence of --file options."))
         }
-        if let workers, !(1...32).contains(workers) { throw ValidationError("--workers erwartet 1–32.") }
+        if let workers, !(1...32).contains(workers) { throw ValidationError(L10n.text("--workers expects a value from 1 to 32.")) }
         _ = try validatedMode
         if let bitrate = bitrate, !AudioSettings.isValidBitrate(bitrate) {
-            throw ValidationError("Ungültige --bitrate '\(bitrate)'. Erwartet werden 8 bis 320 kbit/s, z.B. '48k' oder '64000'.")
+            throw ValidationError(L10n.text("Invalid --bitrate '\(bitrate)'. Use 8 to 320 kbit/s, such as '48k' or '64000'."))
         }
         if let samplerate = samplerate, !(8000...48000).contains(samplerate) {
-            throw ValidationError("Ungültige --samplerate \(samplerate). Erlaubt: 8000–48000 Hz (z.B. 32000, 44100, 48000).")
+            throw ValidationError(L10n.text("Invalid --samplerate \(String(samplerate)). Use 8000–48000 Hz, such as 32000, 44100, or 48000."))
         }
         if let maxDuration, maxDuration < 0 {
-            throw ValidationError("Ungültige --max-duration \(maxDuration). Erlaubt: 0 (unbegrenzt) oder eine positive Stundenzahl.")
+            throw ValidationError(L10n.text("Invalid --max-duration \(String(maxDuration)). Use 0 for no limit or a positive number of hours."))
         }
         if mono && stereo {
-            throw ValidationError("--mono und --stereo schließen sich gegenseitig aus.")
+            throw ValidationError(L10n.text("--mono and --stereo cannot be used together."))
         }
         if cover != nil && noCover {
-            throw ValidationError("--cover und --no-cover schließen sich gegenseitig aus.")
+            throw ValidationError(L10n.text("--cover and --no-cover cannot be used together."))
         }
     }
 

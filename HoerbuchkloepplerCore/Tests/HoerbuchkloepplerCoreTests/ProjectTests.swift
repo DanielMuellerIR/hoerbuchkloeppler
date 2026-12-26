@@ -51,7 +51,7 @@ struct ProjectTests {
         try session.saveProject(to: url)
         try Data([3, 2, 1]).write(to: source)
         try session.openProject(from: url)
-        #expect(session.projectSourceIssues.first?.reason == "Quelle wurde verändert")
+        #expect(session.projectSourceIssues.first?.reason == ExpectedProjectText.sourceChanged)
         session.renameChapter(id: session.audioFiles[0].id, title: "Bearbeitet")
         try session.saveProject(to: url)
         try session.openProject(from: url)
@@ -59,7 +59,7 @@ struct ProjectTests {
         #expect(session.projectSourceIssues.count == 1)
         try FileManager.default.removeItem(at: source)
         session.refreshProjectSourceIssues()
-        #expect(session.projectSourceIssues.first?.reason == "Quelle fehlt oder ist nicht lesbar")
+        #expect(session.projectSourceIssues.first?.reason == ExpectedProjectText.sourceMissing)
         try session.saveProject(to: url)
         try session.openProject(from: url)
         #expect(session.projectSourceIssues.count == 1)
@@ -94,7 +94,7 @@ struct ProjectTests {
             try manager.removeItem(at: visible)
             try manager.createSymbolicLink(at: visible, withDestinationURL: replacement)
         }
-        let reason = symlink ? "Verknüpfung wurde verändert" : "Quelle wurde verändert"
+        let reason = symlink ? ExpectedProjectText.linkChanged : ExpectedProjectText.sourceChanged
         try await session.verifyProjectSources()
         #expect(session.projectSourceIssues.map(\.reason) == [reason])
         session.removeChapter(id: oldID)
@@ -152,7 +152,7 @@ struct ProjectTests {
         await session.importAnalyzedFiles([newFirst, newSecond], analyzeArtwork: false)
         #expect(session.audioFiles.map(\.id) == [originalSecond.id, newFirst.id])
         try await session.verifyProjectSources()
-        #expect(session.projectSourceIssues.map(\.reason) == ["Quelle wurde verändert"])
+        #expect(session.projectSourceIssues.map(\.reason) == [ExpectedProjectText.sourceChanged])
 
         session.moveChapters(from: IndexSet(integer: 1), to: 0)
         session.mergeChapterWithNext(id: newFirst.id)
@@ -162,7 +162,7 @@ struct ProjectTests {
         session.splitChapter(id: merged.id, at: 2)
         #expect(session.audioFiles.count == 2)
         try await session.verifyProjectSources()
-        #expect(session.projectSourceIssues.map(\.reason) == ["Quelle wurde verändert"])
+        #expect(session.projectSourceIssues.map(\.reason) == [ExpectedProjectText.sourceChanged])
         session.undoChapterEdit()
         session.undoChapterEdit()
         try session.saveProject(to: url)
@@ -171,7 +171,7 @@ struct ProjectTests {
         let hashes = Dictionary(uniqueKeysWithValues: saved.sources.map { ($0.id, $0.sha256) })
         #expect(saved.sections.map { hashes[$0.sourceID] } == [replacementSHA, originalSHA])
         try session.openProject(from: url)
-        #expect(session.projectSourceIssues.map(\.reason) == ["Quelle wurde verändert"])
+        #expect(session.projectSourceIssues.map(\.reason) == [ExpectedProjectText.sourceChanged])
         session.removeChapter(id: originalSecond.id)
         try await session.verifyProjectSources()
         #expect(session.projectSourceIssues.isEmpty)
@@ -202,7 +202,7 @@ struct ProjectTests {
         try Data([3, 2, 1]).write(to: source, options: .atomic)
         session.removeChapter(id: second.id)
         try await session.verifyProjectSources()
-        #expect(session.projectSourceIssues.map(\.reason) == ["Quelle wurde verändert"])
+        #expect(session.projectSourceIssues.map(\.reason) == [ExpectedProjectText.sourceChanged])
         #expect(try session.makeProject(at: url).sources.map(\.sha256) == [originalSHA])
     }
 
@@ -229,7 +229,7 @@ struct ProjectTests {
         #expect(!session.canUndoChapters)
         try Data([3, 2, 1]).write(to: source, options: .atomic)
         try await session.verifyProjectSources()
-        #expect(session.projectSourceIssues.map(\.reason) == ["Quelle wurde verändert"])
+        #expect(session.projectSourceIssues.map(\.reason) == [ExpectedProjectText.sourceChanged])
     }
 
     @Test("Asynchrones Speichern/Öffnen hält Hashes an die Dateiidentität gebunden")
@@ -265,7 +265,7 @@ struct ProjectTests {
 
         let reopened = ConversionSession(settings: AudioSettings())
         try await reopened.openProjectAsync(from: projectURL)
-        #expect(reopened.projectSourceIssues.first?.reason == "Quelle fehlt oder ist nicht lesbar")
+        #expect(reopened.projectSourceIssues.first?.reason == ExpectedProjectText.sourceMissing)
         let legacy = ConversionSession(settings: AudioSettings())
         try legacy.openProject(from: projectURL)
         try bytes.write(to: source)
@@ -274,7 +274,7 @@ struct ProjectTests {
         func plan() -> ConversionPlan {
             FFmpegWrapper.makeConversionPlan(files: reopened.audioFiles, outputURL: root, maxDurationHours: nil)
         }
-        #expect(FFmpegWrapper.startVerifiedConversion(session: reopened, plan: plan()) == .rejected("Projektquellen fehlen oder wurden verändert."))
+        #expect(FFmpegWrapper.startVerifiedConversion(session: reopened, plan: plan()) == .rejected(ExpectedProjectText.invalidSources))
         let directoryError = ConversionOutputError.destinationIsDirectory(root).localizedDescription
         #expect(await FFmpegWrapper.convertAsync(session: reopened, plan: plan()) == .rejected(directoryError))
         #expect(reopened.projectSourceIssues.isEmpty)
@@ -286,8 +286,8 @@ struct ProjectTests {
         #expect(reopened.projectSourceIssues.isEmpty)
 
         try Data([3, 2, 1]).write(to: source, options: .atomic)
-        #expect(await FFmpegWrapper.convertAsync(session: reopened, plan: plan()) == .rejected("Projektquellen fehlen oder wurden verändert."))
-        #expect(reopened.projectSourceIssues.first?.reason == "Quelle wurde verändert")
+        #expect(await FFmpegWrapper.convertAsync(session: reopened, plan: plan()) == .rejected(ExpectedProjectText.invalidSources))
+        #expect(reopened.projectSourceIssues.first?.reason == ExpectedProjectText.sourceChanged)
     }
 
     @Test("Synchron geöffnetes Projekt prüft die verbleibende AAC-Quelle vor dem Export")
@@ -326,9 +326,9 @@ struct ProjectTests {
         // Der Zielordner verhindert nach erfolgreicher Quellenprüfung den Werkzeugstart.
         let plan = FFmpegWrapper.makeConversionPlan(files: reopened.audioFiles, outputURL: root, maxDurationHours: nil)
         #expect(FFmpegWrapper.convert(session: reopened, plan: plan) ==
-            .rejected("Projektquellen fehlen oder wurden verändert."))
+            .rejected(ExpectedProjectText.invalidSources))
         #expect(reopened.projectSourceIssues.first?.reason ==
-            "Dauer der Projektquelle muss vor dem Export asynchron geprüft werden")
+            ExpectedProjectText.durationCheckRequired)
 
         try await reopened.verifyProjectSources()
         let directoryError = ConversionOutputError.destinationIsDirectory(root).localizedDescription
@@ -337,7 +337,7 @@ struct ProjectTests {
         try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: 100)],
             ofItemAtPath: source.path)
         #expect(FFmpegWrapper.startVerifiedConversion(session: reopened, plan: plan) ==
-            .rejected("Projektquellen fehlen oder wurden verändert."))
+            .rejected(ExpectedProjectText.invalidSources))
     }
 
     @Test("Verifizierter Export bindet die Projektquelle an die geplante Dateiidentität")
@@ -359,8 +359,8 @@ struct ProjectTests {
 
         session.refreshProjectSourceIssues()
         #expect(session.projectSourceIssues.isEmpty)
-        #expect(FFmpegWrapper.startVerifiedConversion(session: session, plan: wrongFilePlan) == .rejected("Projektquellen fehlen oder wurden verändert."))
-        #expect(session.projectSourceIssues.first?.reason == "Quelle wurde verändert")
+        #expect(FFmpegWrapper.startVerifiedConversion(session: session, plan: wrongFilePlan) == .rejected(ExpectedProjectText.invalidSources))
+        #expect(session.projectSourceIssues.first?.reason == ExpectedProjectText.sourceChanged)
         #expect(!session.isConverting && !FileManager.default.fileExists(atPath: output.path))
     }
 
@@ -371,10 +371,10 @@ struct ProjectTests {
         session.audioFiles = [AudioFile(url: source, startTime: 0, duration: 1, chapterTitle: "Alt")]
         let plan = FFmpegWrapper.makeConversionPlan(files: session.audioFiles, outputURL: source, maxDurationHours: nil)
         session.renameChapter(id: session.audioFiles[0].id, title: "Neu")
-        #expect(FFmpegWrapper.startVerifiedConversion(session: session, plan: plan) == .rejected("Das Hörbuch wurde geändert oder wird bereits bearbeitet. Bitte erneut starten."))
-        #expect(FFmpegWrapper.convert(session: session, plan: plan) == .rejected("Das Hörbuch wurde geändert oder wird bereits bearbeitet. Bitte erneut starten."))
+        #expect(FFmpegWrapper.startVerifiedConversion(session: session, plan: plan) == .rejected(ExpectedProjectText.bookChanged))
+        #expect(FFmpegWrapper.convert(session: session, plan: plan) == .rejected(ExpectedProjectText.bookChanged))
         _ = session.beginImport()
-        #expect(FFmpegWrapper.convert(session: session, outputURL: source) == .rejected("Das Hörbuch wurde geändert oder wird bereits bearbeitet. Bitte erneut starten."))
+        #expect(FFmpegWrapper.convert(session: session, outputURL: source) == .rejected(ExpectedProjectText.bookChanged))
         session.cancelImport()
         #expect(!session.isConverting)
     }
@@ -391,12 +391,12 @@ struct ProjectTests {
         try session.saveProject(to: root.appendingPathComponent("Buch.hkproject"))
         try FileManager.default.removeItem(at: source)
         session.refreshProjectSourceIssues()
-        #expect(session.projectSourceIssues.first?.reason == "Quelle fehlt oder ist nicht lesbar")
+        #expect(session.projectSourceIssues.first?.reason == ExpectedProjectText.sourceMissing)
 
         let unrelatedFile = AudioFile(url: unrelated, startTime: 0, duration: 1, chapterTitle: "Ein anderes Kapitel")
         let plan = FFmpegWrapper.makeConversionPlan(files: [unrelatedFile], outputURL: root, maxDurationHours: nil)
-        #expect(FFmpegWrapper.convert(session: session, plan: plan) == .rejected("Das Hörbuch wurde geändert oder wird bereits bearbeitet. Bitte erneut starten."))
-        #expect(session.projectSourceIssues.first?.reason == "Quelle fehlt oder ist nicht lesbar")
+        #expect(FFmpegWrapper.convert(session: session, plan: plan) == .rejected(ExpectedProjectText.bookChanged))
+        #expect(session.projectSourceIssues.first?.reason == ExpectedProjectText.sourceMissing)
     }
 
     @Test("Ein abgebrochener Öffnen-Aufruf erhält die vorige Session")
@@ -439,7 +439,7 @@ struct ProjectTests {
         session.renameChapter(id: session.audioFiles[0].id, title: "Neuer Kapiteltitel")
 
         await #expect { try await opening.value } throws: { error in
-            error.localizedDescription == "Das aktive Projekt wurde beim Öffnen bearbeitet. Bitte erneut öffnen."
+            error.localizedDescription == ExpectedProjectText.modifiedDuringOpen
         }
         #expect(session.title == "Aktuelles Buch")
         #expect(session.audioFiles.map(\.chapterTitle) == ["Neuer Kapiteltitel"])
@@ -600,7 +600,7 @@ struct ProjectTests {
         let project = try AudiobookProject.read(from: url)
         #expect(project.formatVersion == AudiobookProject.currentVersion)
         #expect(project.metadata.title == "Alt")
-        #expect(project.metadata.genre == "Hörbuch")
+        #expect(project.metadata.genre == expectedText("Audiobook", de: "Hörbuch"))
         #expect(project.metadata.language.isEmpty)
         #expect(!project.coverSuppressed)
         #expect(project.coverData == nil)
@@ -615,7 +615,7 @@ struct ProjectTests {
             _ = try AudiobookProject.read(from: url)
             Issue.record("Fremde Version wurde akzeptiert")
         } catch let error as ProjectError {
-            #expect(error.errorDescription == "Projektversion 2 wird nicht unterstützt.")
+            #expect(error.errorDescription == expectedText("Project version 2 is not supported.", de: "Projektversion 2 wird nicht unterstützt."))
         }
     }
 
@@ -645,7 +645,7 @@ struct ProjectTests {
         let fifo = root.appendingPathComponent("Warteschlange.hkproject")
         try #require(mkfifo(fifo.path, 0o600) == 0)
         #expect { _ = try AudiobookProject.read(from: fifo) } throws: { error in
-            error.localizedDescription.contains("keine reguläre Datei")
+            error.localizedDescription.contains(expectedText("not a regular file", de: "keine reguläre Datei"))
         }
 
         let oversized = root.appendingPathComponent("Gross.hkproject")
@@ -654,7 +654,7 @@ struct ProjectTests {
         try handle.truncate(atOffset: 48 * 1024 * 1024 + 1)
         try handle.close()
         #expect { _ = try AudiobookProject.read(from: oversized) } throws: { error in
-            error.localizedDescription == "Projektdatei überschreitet 48 MiB."
+            error.localizedDescription == expectedText("The project file exceeds 48 MiB.", de: "Projektdatei überschreitet 48 MiB.")
         }
     }
 
@@ -671,7 +671,7 @@ struct ProjectTests {
 
         project.metadata.title = String(repeating: "x", count: 48 * 1024 * 1024)
         #expect { try project.write(to: url) } throws: { error in
-            error.localizedDescription == "Projektdatei überschreitet 48 MiB."
+            error.localizedDescription == expectedText("The project file exceeds 48 MiB.", de: "Projektdatei überschreitet 48 MiB.")
         }
         #expect(try Data(contentsOf: url) == previous)
         #expect(try AudiobookProject.read(from: url).metadata.title == metadata.title)
@@ -720,7 +720,7 @@ struct ProjectTests {
             #expect(throws: ProjectError.self) { try project.write(to: url) }
             try JSONEncoder().encode(project).write(to: url)
             #expect { _ = try AudiobookProject.read(from: url) } throws: { error in
-                error.localizedDescription == "Kapitelzeiten oder Gesamtdauer des Projekts sind ungültig."
+                error.localizedDescription == ExpectedProjectText.invalidTimes
             }
         }
 
@@ -807,11 +807,11 @@ struct ProjectTests {
         let new = FileSystemIdentity(stat: after)
         try #require(old.matchesContentSnapshot(new) && old != new)
 
-        let rejection = ConversionStartResult.rejected("Projektquellen fehlen oder wurden verändert.")
+        let rejection = ConversionStartResult.rejected(ExpectedProjectText.invalidSources)
         #expect(FFmpegWrapper.startVerifiedConversion(session: session, plan: plan) == rejection)
         #expect(FFmpegWrapper.convert(session: session, plan: plan) == rejection)
         try await session.verifyProjectSources()
-        #expect(session.projectSourceIssues.first?.reason == "Quelle wurde verändert")
+        #expect(session.projectSourceIssues.first?.reason == ExpectedProjectText.sourceChanged)
     }
 
     @Test("Ein unterbrochenes Speichern meldet sich, statt still nichts zu tun")
@@ -849,7 +849,7 @@ struct ProjectTests {
             try await save.value
         } throws: { error in
             error.localizedDescription
-                == "Das Speichern wurde durch eine andere Aktion unterbrochen; bitte erneut speichern."
+                == ExpectedProjectText.saveInterrupted
         }
         #expect(!FileManager.default.fileExists(atPath: url.path))
     }
@@ -882,8 +882,8 @@ struct ProjectTests {
         session.audioFiles = [AudioFile(url: source, startTime: 0, duration: 1, chapterTitle: "Alt")]
 
         let expectedMessage = reset
-            ? "Die Projektdatei wurde geschrieben. Eine andere Aktion hat inzwischen das aktive Projekt verändert."
-            : "Die Projektdatei enthält den Stand vor den letzten Änderungen. Bitte erneut speichern."
+            ? ExpectedProjectText.changedAfterSave
+            : ExpectedProjectText.unsavedChanges
         await #expect {
             try await session.saveProjectAsync(to: url) {
                 if reset { session.resetSession() }
@@ -900,7 +900,7 @@ struct ProjectTests {
             try Data([4, 5, 6]).write(to: source, options: .atomic)
             let output = root.appendingPathComponent("Ausgabe.m4b")
             let plan = FFmpegWrapper.makeConversionPlan(files: session.audioFiles, outputURL: output, maxDurationHours: nil)
-            #expect(FFmpegWrapper.startVerifiedConversion(session: session, plan: plan) == .rejected("Projektquellen fehlen oder wurden verändert."))
+            #expect(FFmpegWrapper.startVerifiedConversion(session: session, plan: plan) == .rejected(ExpectedProjectText.invalidSources))
         }
     }
 
@@ -928,13 +928,13 @@ struct ProjectTests {
             }
         } throws: { error in
             error.localizedDescription
-                == "Die Projektdatei enthält den Stand vor den letzten Änderungen. Bitte erneut speichern."
+                == ExpectedProjectText.unsavedChanges
         }
         #expect(try AudiobookProject.read(from: url).sections.map(\.id) == [first.id])
         #expect(!session.audioFiles.contains { $0.id == first.id })
         try Data([3, 2, 1]).write(to: source, options: .atomic)
         try await session.verifyProjectSources()
-        #expect(session.projectSourceIssues.map(\.reason) == ["Quelle wurde verändert"])
+        #expect(session.projectSourceIssues.map(\.reason) == [ExpectedProjectText.sourceChanged])
         if merge {
             session.undoChapterEdit()
             try await session.saveProjectAsync(to: url)

@@ -1,23 +1,10 @@
 import Foundation
 
-enum LoudnessError: LocalizedError, Equatable {
+enum LoudnessError: Error, Equatable {
     case noFiniteMeasurement
     case bookDecodingFailed
     case analysisFailed(diagnostic: String)
     case incompleteToolOutput
-
-    var errorDescription: String? {
-        switch self {
-        case .noFiniteMeasurement:
-            "Keine endliche Buchlautheit messbar (z. B. Stille oder zu kurzer Inhalt)."
-        case .bookDecodingFailed:
-            "Buchdekodierung fehlgeschlagen oder abgebrochen."
-        case .analysisFailed(let diagnostic):
-            "ffmpeg-Lautheitsanalyse fehlgeschlagen: \(diagnostic)"
-        case .incompleteToolOutput:
-            "ffmpeg-Lautheitsanalyse lieferte keine vollständige Werkzeugausgabe."
-        }
-    }
 }
 
 /// Ein konstanter Buchpegel erhält die Dynamik zwischen Kapiteln und Split-Dateien.
@@ -26,7 +13,6 @@ struct LoudnessMeasurement: Sendable {
     let integratedLUFS: Double
     let truePeakDB: Double
     var gainDB: Double { min(-18 - integratedLUFS, -1 - truePeakDB) }
-    var description: String { "Buchlautheit: \(integratedLUFS) LUFS, True Peak: \(truePeakDB) dBTP" }
 
     static func parse(_ output: Data) throws -> Self {
         let text = String(decoding: output, as: UTF8.self)

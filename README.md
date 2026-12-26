@@ -5,10 +5,16 @@
 Hörbuchklöppler turns audio files into a chaptered `.m4b` audiobook with
 cover art and metadata.
 
+![Main window showing the cover, metadata and ten chapters of The Last Light](docs/screenshots/main-en.png)
+
 The macOS app and the `kloeppler` command-line tool read MP3, M4A, M4B,
 MP4, WAV and FLAC files. Both preserve embedded chapters from M4A, M4B
 and MP4 files. The MP4 index sits at the start of the output file so
 players can read the chapter list while the audio is still loading.
+
+The app and CLI use German if your first preferred language in macOS is
+German. Otherwise they use English. Restart the app after changing the
+language. The CLI option `--language` sets the audio language of the book.
 
 A [Windows 11 x64 build](windows/README.md) is available from source.
 The desktop app and CLI share a Rust engine and read version 1 projects.
@@ -26,14 +32,18 @@ Wunder* from LibriVox's [Sammlung deutscher Gedichte 018](https://archive.org/de
 For music or dramatized recordings, you can increase the bitrate and
 sample rate and use stereo.
 
+<p align="center">
+  <img src="docs/screenshots/settings-en.png" width="450" alt="Audio encoding settings with mono selected at 48 kbit/s and 32 kHz">
+</p>
+
 ## Edit chapters and save a project
 
 Import a folder or drop audio files into the app. Each file without
 chapter markers becomes one chapter. Edit titles, drag chapters to reorder them, or
 select a group and number it with a common prefix.
 
-To split a chapter, play it from the chapter list and click **Teilen**
-(Split) at the desired position. **Zusammenführen** (Merge) joins the
+To split a chapter, play it from the chapter list and click **Split**
+at the desired position. **Merge** joins the
 selected chapter to the next one when their ranges are adjacent in the
 same source file. Save your work with Cmd+S as a `.hkproject`. The project
 references the source audio and stores the chapter edits, metadata, cover,
@@ -146,6 +156,8 @@ audio, reorder chapters, combine sources or split the output across files.
 
 Both modes use Apple's AudioToolbox AAC encoder with constrained variable
 bitrate. Loudness analysis only needs temporary WAV files for segmented audio.
+
+![Conversion log showing progress for each chapter and the whole audiobook during parallel encoding](docs/screenshots/conversion-en.png)
 
 Import stops if the AAC packet count indicates a 32-bit duration overflow
 that could cut off audio. The app and CLI warn when older players may

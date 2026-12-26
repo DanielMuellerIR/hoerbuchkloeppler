@@ -1,3 +1,4 @@
+import HoerbuchkloepplerCore
 import AppKit
 
 public enum WindowAlert {
@@ -9,9 +10,9 @@ public enum WindowAlert {
     var title: String {
         switch self {
         case .error(let title, _): title
-        case .openProject: "Projekt öffnen?"
-        case .retryImport: "Import hat zu lange gewartet"
-        case .overwrite: "Datei existiert bereits"
+        case .openProject: L10n.text("Open Project?")
+        case .retryImport: L10n.text("Import Timed Out")
+        case .overwrite: L10n.text("File Already Exists")
         }
     }
 
@@ -20,11 +21,11 @@ public enum WindowAlert {
         case .error(_, let message):
             message
         case .openProject(let url):
-            "Das aktuelle Hörbuch wird durch \(url.lastPathComponent) ersetzt. Nicht gespeicherte Änderungen gehen dabei verloren."
+            L10n.text("\(url.lastPathComponent) will replace the current audiobook. Any unsaved changes will be lost.")
         case .retryImport:
-            "Der Drag-and-drop-Import hat nach 60 Sekunden noch nicht alle Dateien bereitgestellt. Der neue Import wurde verworfen. Das bisherige Hörbuch bleibt erhalten."
+            L10n.text("Some dropped files were still unavailable after 60 seconds. The new import was discarded. Your current audiobook is unchanged.")
         case .overwrite(let filenames):
-            "Diese Zieldateien existieren bereits:\n\(filenames.joined(separator: "\n"))\n\nMöchten Sie sie überschreiben?"
+            L10n.text("These output files already exist:\n\(filenames.joined(separator: "\n"))\n\nDo you want to overwrite them?")
         }
     }
 
@@ -37,9 +38,9 @@ public enum WindowAlert {
         case .error:
             alert.addButton(withTitle: "OK")
             return alert
-        case .retryImport: action = "Wiederholen"
-        case .openProject: action = "Projekt öffnen"
-        case .overwrite: action = "Drüberklöppeln"
+        case .retryImport: action = L10n.text("Retry")
+        case .openProject: action = L10n.text("Open Project")
+        case .overwrite: action = L10n.text("Overwrite")
         }
         let primary = alert.addButton(withTitle: action)
         switch self {
@@ -48,7 +49,7 @@ public enum WindowAlert {
             primary.keyEquivalent = ""
         case .error, .retryImport: break
         }
-        alert.addButton(withTitle: "Abbrechen").keyEquivalent = "\u{1b}"
+        alert.addButton(withTitle: L10n.text("Cancel")).keyEquivalent = "\u{1b}"
         return alert
     }
 }

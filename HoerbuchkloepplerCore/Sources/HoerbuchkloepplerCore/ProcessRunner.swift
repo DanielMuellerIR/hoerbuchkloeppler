@@ -70,8 +70,8 @@ enum ProcessRunner {
             if timedOut || !exited || reader.joinTimedOut {
                 return .timedOut(output: output)
             }
-            if reader.failedToReadOutput { return .failed("Werkzeugausgabe konnte nicht vollständig gelesen werden.") }
-            if reader.exceededOutputLimit { return .failed("Werkzeugausgabe überschreitet 32 MiB; vollständige Analyse nicht möglich.") }
+            if reader.failedToReadOutput { return .failed(L10n.text("Couldn’t read all output from the tool.")) }
+            if reader.exceededOutputLimit { return .failed(L10n.text("Tool output exceeds 32 MiB. A full analysis is not possible.")) }
             return .completed(status: process.terminationStatus, output: output)
         } catch {
             return .failed(error.localizedDescription)

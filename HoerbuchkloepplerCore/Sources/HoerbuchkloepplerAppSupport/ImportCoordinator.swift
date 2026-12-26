@@ -75,7 +75,7 @@ public enum ImportCoordinator {
                 Task { @MainActor in collection.cancel() }
             }
         } onTimeout: {
-            session.addLog("⏱️ Datei-Adressen nicht innerhalb der Wartefrist erhalten; neuer Import vollständig verworfen.")
+            session.addLog(L10n.text("⏱️ Timed out waiting for file URLs. The entire new import was discarded."))
             onTimeout(providers)
         }
     }

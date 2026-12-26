@@ -132,7 +132,16 @@ def verify(root):
     run([root / "leer", "--title", "-Aufzeichnungen"], 64)
     help_text = run(["--help"]).stdout
     assert run(["--mode", "bogus", "--format", "bogus", "--help"]).stdout == help_text
-    print("usage exits OK", flush=True)
+    german = b"Ein Kommandozeilen-Tool" in help_text
+    # --help wird schon vor der Argumentprüfung ausgewertet. So lässt sich
+    # die macOS-Sprachliste pro Prozess testen, ohne Einstellungen zu ändern.
+    for languages, expected in [
+        ("(de-AT,en)", b"Ein Kommandozeilen-Tool"),
+        ("(en-GB)", b"Create M4B audiobooks"),
+        ("(fr-FR,de-DE)", b"Create M4B audiobooks"),
+    ]:
+        assert expected in run(["--help", "-AppleLanguages", languages]).stdout
+    print("usage exits and localization OK", flush=True)
     for index in [1, 2]:
         tool(
             "-f",
@@ -315,7 +324,8 @@ def verify(root):
                     selector.unregister(key.fileobj)
                     continue
                 buffers[key.data] += chunk
-            marker = b"Lautheitsanalyse:" if analyze else b'"event":"started"'
+            loudness = b"Lautheitsanalyse:" if german else b"Loudness analysis requires"
+            marker = loudness if analyze else b'"event":"started"'
             combined = buffers["err"] if analyze else buffers["out"]
             if sent is None and marker in combined and observed:
                 if analyze:
@@ -334,10 +344,8 @@ def verify(root):
                             ],
                             1,
                         )
-                        assert (
-                            "verwendet bereits dieses Ziel"
-                            in competitor.stderr.decode()
-                        ), competitor.stderr
+                        busy = "verwendet bereits dieses Ziel" if german else "already using this destination"
+                        assert busy in competitor.stderr.decode(), competitor.stderr
                         assert target.read_bytes() == previous_output
                     finally:
                         p.send_signal(sig)
@@ -425,7 +433,8 @@ def verify(root):
         '{"formatVersion":"2","sources":[],"sections":[]}'
     )
     p = run(["--project", root / "fremd.hkproject", "--inspect"], 1)
-    assert b"Projektversion ist keine Zahl" in p.stderr, p.stderr[-500:]
+    invalid_version = b"Projektversion ist keine Zahl" if german else b"project version is not a number"
+    assert invalid_version in p.stderr, p.stderr[-500:]
     print("project version diagnosis OK", flush=True)
     # Ohne --output benennt sich die Ausgabe nach dem Titel-Tag beziehungsweise dem
     # Quellnamen OHNE dessen Endung — nicht "1.flac.m4b".
@@ -519,9 +528,8 @@ def verify(root):
     exported_bytes = project_output.read_bytes()
     project_source.write_bytes(source_bytes + b"changed")
     inspection = json.loads(run([*project_args, "--inspect"], 1).stdout)
-    assert inspection["sourceIssues"][0]["reason"] == "Quelle wurde verändert", (
-        inspection
-    )
+    changed = "Quelle wurde verändert" if german else "The source has changed"
+    assert inspection["sourceIssues"][0]["reason"] == changed, inspection
     event = json.loads(run([*project_args, "--force"], 1).stdout)
     assert (
         event["event"] == "failed" and project_output.read_bytes() == exported_bytes

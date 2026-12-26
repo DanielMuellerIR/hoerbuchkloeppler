@@ -533,12 +533,12 @@ public enum FFmpegWrapper {
     public static func convertAsync(session: ConversionSession, plan: ConversionPlan) async -> ConversionStartResult {
         let settings = session.settings
         guard planMatchesSession(plan, session: session, requireCurrentGrouping: true), !session.isConverting else {
-            return .rejected("Das Hörbuch wurde geändert oder wird bereits bearbeitet. Bitte erneut starten.")
+            return .rejected(L10n.text("The audiobook has changed or is already being edited. Try again."))
         }
         do { try await session.verifyProjectSources() }
         catch { return .rejected(error.localizedDescription) }
         guard settings == session.settings else {
-            return .rejected("Das Hörbuch wurde während der Prüfung verändert. Bitte erneut starten.")
+            return .rejected(L10n.text("The audiobook changed during verification. Try again."))
         }
         return await startVerifiedConversionAsync(session: session, plan: plan)
     }
@@ -555,7 +555,7 @@ public enum FFmpegWrapper {
     public static func startVerifiedConversionAsync(
         session: ConversionSession, plan: ConversionPlan, confirmCurrent: () -> Bool = { true }
     ) async -> ConversionStartResult {
-        let changed = "Das Hörbuch wurde geändert oder wird bereits bearbeitet. Bitte erneut starten."
+        let changed = L10n.text("The audiobook has changed or is already being edited. Try again.")
         let projectRevision = session.projectRevision
         let settings = session.settings
         let metadata = session.bookMetadata
@@ -573,26 +573,26 @@ public enum FFmpegWrapper {
         do { try await session.verifyProjectSources(policy: .cachedOnly, plan: plan) }
         catch { return .rejected(error.localizedDescription) }
         guard isCurrent() else { return .rejected(changed) }
-        guard session.projectSourceIssues.isEmpty else { return .rejected("Projektquellen fehlen oder wurden verändert.") }
+        guard session.projectSourceIssues.isEmpty else { return .rejected(L10n.text("Project sources are missing or have changed.")) }
         guard validGrouping(plan) else { return rejectEmpty(session) }
 
         let leases: OutputLeaseSet
         do {
             leases = try await performFileIO { try acquireOutputLeases(for: plan) }
         } catch is CancellationError {
-            return .rejected("Der Start wurde abgebrochen.")
+            return .rejected(L10n.text("Startup was canceled."))
         } catch {
             guard isCurrent() else { return .rejected(changed) }
-            return reject(session: session, status: "Ausgabe nicht sicher verfügbar", message: error.localizedDescription)
+            return reject(session: session, status: L10n.text("Output unavailable for safe writing"), message: error.localizedDescription)
         }
-        guard !Task.isCancelled else { return .rejected("Der Start wurde abgebrochen.") }
+        guard !Task.isCancelled else { return .rejected(L10n.text("Startup was canceled.")) }
         if session.loadedProjectURL != nil {
             // Die Zielreservierung wartet auf Dateisystemzugriffe. Ein in
             // dieser Zeit umgelegter Quelllink darf selbst dann nicht in den
             // Lauf gelangen, wenn die geplante physische Datei noch existiert.
             do { try await session.verifyProjectSources(policy: .cachedOnly, plan: plan) }
             catch { return .rejected(error.localizedDescription) }
-            guard session.projectSourceIssues.isEmpty else { return .rejected("Projektquellen fehlen oder wurden verändert.") }
+            guard session.projectSourceIssues.isEmpty else { return .rejected(L10n.text("Project sources are missing or have changed.")) }
         }
         guard isCurrent() else { return .rejected(changed) }
         return launch(session: session, plan: plan, outputLeases: leases, outputLanguage: outputLanguage,
@@ -620,20 +620,20 @@ public enum FFmpegWrapper {
         cachedProjectSourcesOnly: Bool = false,
         reserveOutputs: (ConversionPlan) throws -> OutputLeaseSet = acquireOutputLeases
     ) -> ConversionStartResult {
-        guard !Task.isCancelled else { return .rejected("Der Start wurde abgebrochen.") }
-        guard !session.isConverting else { return .rejected("Es läuft bereits eine Konvertierung.") }
+        guard !Task.isCancelled else { return .rejected(L10n.text("Startup was canceled.")) }
+        guard !session.isConverting else { return .rejected(L10n.text("A conversion is already in progress.")) }
         guard planMatchesSession(plan, session: session, requireCurrentGrouping: cachedProjectSourcesOnly) else {
-            return .rejected("Das Hörbuch wurde geändert oder wird bereits bearbeitet. Bitte erneut starten.")
+            return .rejected(L10n.text("The audiobook has changed or is already being edited. Try again."))
         }
         let outputLanguage: String
         do { outputLanguage = try validatedOutputLanguage(session) }
         catch { return .rejected(error.localizedDescription) }
         do {
             try session.refreshProjectSourceIssues(policy: cachedProjectSourcesOnly ? .cachedOnly : .synchronous, plan: plan)
-        } catch is CancellationError { return .rejected("Der Start wurde abgebrochen.") }
+        } catch is CancellationError { return .rejected(L10n.text("Startup was canceled.")) }
         catch { return .rejected(error.localizedDescription) }
         guard session.projectSourceIssues.isEmpty else {
-            return .rejected("Projektquellen fehlen oder wurden verändert.")
+            return .rejected(L10n.text("Project sources are missing or have changed."))
         }
         guard validGrouping(plan) else { return rejectEmpty(session) }
         let outputLeases: OutputLeaseSet
@@ -642,16 +642,16 @@ public enum FFmpegWrapper {
         } catch {
             return reject(
                 session: session,
-                status: "Ausgabe nicht sicher verfügbar",
+                status: L10n.text("Output unavailable for safe writing"),
                 message: error.localizedDescription
             )
         }
-        guard !Task.isCancelled else { return .rejected("Der Start wurde abgebrochen.") }
+        guard !Task.isCancelled else { return .rejected(L10n.text("Startup was canceled.")) }
         if session.loadedProjectURL != nil {
             do { try session.refreshProjectSourceIssues(policy: .cachedOnly, plan: plan) }
-            catch is CancellationError { return .rejected("Der Start wurde abgebrochen.") }
+            catch is CancellationError { return .rejected(L10n.text("Startup was canceled.")) }
             catch { return .rejected(error.localizedDescription) }
-            guard session.projectSourceIssues.isEmpty else { return .rejected("Projektquellen fehlen oder wurden verändert.") }
+            guard session.projectSourceIssues.isEmpty else { return .rejected(L10n.text("Project sources are missing or have changed.")) }
         }
         return launch(session: session, plan: plan, outputLeases: outputLeases, outputLanguage: outputLanguage,
                       measureBookLoudness: measureBookLoudness)
@@ -663,7 +663,7 @@ public enum FFmpegWrapper {
 
     @MainActor
     private static func rejectEmpty(_ session: ConversionSession) -> ConversionStartResult {
-        reject(session: session, status: "Keine Dateien", message: "Keine Audiodateien zum Konvertieren vorhanden.")
+        reject(session: session, status: L10n.text("No files"), message: L10n.text("There are no audio files to convert."))
     }
 
     @MainActor
@@ -701,7 +701,7 @@ public enum FFmpegWrapper {
             coverData: coverSnapshotForConversion(session)
         )
         let plannedTotalDuration = plannedFiles.reduce(0) { $0 + $1.duration }
-        session.runState = ConversionRunState(startingWith: "Konvertierung läuft")
+        session.runState = ConversionRunState(startingWith: L10n.text("Converting"))
         session.eventLogs = []
         session.logString = ""
         let totalHours = Int(plannedTotalDuration / 3600)
@@ -719,16 +719,16 @@ public enum FFmpegWrapper {
         let sizeStr = formatFileSize(totalSize)
         let fileCount = Set(plannedFiles.map { $0.sourceURL.standardizedFileURL }).count
 
-        let titleStr = job.title.isEmpty ? "Unbekannt" : job.title
-        let authorStr = job.author.isEmpty ? "Unbekannt" : job.author
+        let titleStr = job.title.isEmpty ? L10n.text("Unknown") : job.title
+        let authorStr = job.author.isEmpty ? L10n.text("Unknown") : job.author
 
-        session.addLog("STARTE VORGANG \(titleStr) / \(authorStr), Dauer: \(durationStr)", type: .highlight)
-        session.addLog("Eingangsdateien: \(fileCount) Dateien mit insgesamt \(sizeStr)", type: .info)
-        session.addLog("Kodierungsparameter: \(channels) \(job.settings.sampleRate) Hz, \(job.settings.bitrate)bit/s AAC.", type: .info)
-        let modeName = plan.directSource != nil ? "Direktkodierung ohne Zwischensegmente"
-            : (job.settings.useParallelEncoding ? "Performance-Modus (Parallel)" : "Standard-Modus (Sequenziell)")
+        session.addLog(L10n.text("STARTING \(titleStr) / \(authorStr), duration: \(durationStr)"), type: .highlight)
+        session.addLog(L10n.text("Input files: \(fileCount), total size: \(sizeStr)"), type: .info)
+        session.addLog(L10n.text("Encoding settings: \(channels) \(String(job.settings.sampleRate)) Hz, \(job.settings.bitrate)bit/s AAC."), type: .info)
+        let modeName = plan.directSource != nil ? L10n.text("Direct encoding without intermediate segments")
+            : (job.settings.useParallelEncoding ? L10n.text("Performance mode (parallel)") : L10n.text("Standard mode (sequential)"))
         let codecInfo = "Apple AudioToolbox / Constrained Variable Bitrate"
-        session.addLog("Technik: \(modeName) via \(codecInfo)", type: .info)
+        session.addLog(L10n.text("Encoding: \(modeName) via \(codecInfo)"), type: .info)
 
         for warning in plan.durationWarnings(sampleRate: job.settings.sampleRate) {
             session.addLog(warning, type: .warning)
@@ -799,9 +799,7 @@ public enum FFmpegWrapper {
     }
 
     static func formatFileSize(_ bytes: Int64) -> String {
-        let formatter = ByteCountFormatter()
-        formatter.allowedUnits = [.useMB, .useGB]
-        formatter.countStyle = .file
-        return formatter.string(fromByteCount: bytes)
+        bytes.formatted(.byteCount(style: .file, allowedUnits: [.mb, .gb], spellsOutZero: false)
+            .locale(L10n.language.locale))
     }
 }

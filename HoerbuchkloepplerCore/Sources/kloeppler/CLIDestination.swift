@@ -1,3 +1,4 @@
+import HoerbuchkloepplerCore
 import Darwin
 import Foundation
 
@@ -27,7 +28,7 @@ enum CLIDestination {
         }
         guard option.lowercased().hasSuffix(".m4b") else {
             throw reportedFailure(
-                "❌ --output muss ein existierender Ordner oder ein .m4b-Pfad sein: \(option)"
+                L10n.text("❌ --output must be an existing folder or a path ending in .m4b: \(option)")
             )
         }
         let target = URL(fileURLWithPath: option).standardizedFileURL
@@ -37,7 +38,7 @@ enum CLIDestination {
             }
         } catch {
             throw reportedFailure(
-                "❌ Ausgabeordner konnte nicht angelegt werden: \(error.localizedDescription)"
+                L10n.text("❌ Couldn’t create the output folder: \(error.localizedDescription)")
             )
         }
         let resolvedParent = target.deletingLastPathComponent()
@@ -54,7 +55,8 @@ enum CLIDestination {
         let invalid = CharacterSet(charactersIn: "/:\\\n\r\t").union(.controlCharacters)
         let cleaned = name.components(separatedBy: invalid).joined(separator: "-")
             .trimmingCharacters(in: CharacterSet(charactersIn: " .").union(.whitespacesAndNewlines))
-        guard !cleaned.isEmpty else { return "Hoerbuch" }
+        let fallback = L10n.language == .german ? "Hoerbuch" : "Audiobook"
+        guard !cleaned.isEmpty else { return fallback }
 
         // NAME_MAX beträgt auf den unterstützten macOS-Dateisystemen 255 Byte.
         // Neben `.m4b` bleibt Platz für den größtmöglichen Split-Suffix
@@ -72,6 +74,6 @@ enum CLIDestination {
         let safe = truncated.trimmingCharacters(
             in: CharacterSet(charactersIn: " .").union(.whitespacesAndNewlines)
         )
-        return safe.isEmpty ? "Hoerbuch" : safe
+        return safe.isEmpty ? fallback : safe
     }
 }

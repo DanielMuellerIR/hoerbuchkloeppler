@@ -95,14 +95,14 @@ struct SegmentEncoderTests {
         #expect(FileManager.default.fileExists(atPath: directory.appendingPathComponent("descendant-got-term").path))
         #expect(!FileManager.default.fileExists(atPath: directory.appendingPathComponent("started-2").path))
 
-        let loggedFailure = { encoder.session.eventLogs.first { $0.message.contains("Hintergrundprozesse") } }
+        let loggedFailure = { encoder.session.eventLogs.first { $0.message.contains(expectedText("background processes", de: "Hintergrundprozesse")) } }
         for _ in 0..<100 where loggedFailure() == nil {
             try await Task.sleep(for: .milliseconds(10))
         }
         let failure = try #require(loggedFailure())
         #expect(failure.message.contains("Segment 2"))
         if exitStatus != 0 {
-            #expect(failure.message.contains("Exit-Code \(exitStatus)"))
+            #expect(failure.message.contains(expectedText("exit code \(exitStatus)", de: "Exit-Code \(exitStatus)")))
             #expect(failure.message.contains("Ursache aus dem Werkzeug"))
         }
         #expect(!encoder.context.isCancelled)

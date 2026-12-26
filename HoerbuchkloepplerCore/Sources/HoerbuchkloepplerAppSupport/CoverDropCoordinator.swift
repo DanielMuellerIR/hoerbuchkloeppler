@@ -44,7 +44,7 @@ public final class CoverDropCoordinator: ObservableObject {
                 }
                 if let failure {
                     self.clearRequest()
-                    self.errorMessage = "Cover-Datei konnte nicht geladen werden: \(failure)"
+                    self.errorMessage = L10n.text("Couldn’t load the cover file: \(failure)")
                 } else if let url, url.isFileURL {
                     self.preparation = Task.detached(priority: .userInitiated) { [weak self, weak session, prepareCover = self.prepareCover] in
                         let cover = prepareCover(url)
@@ -53,7 +53,7 @@ public final class CoverDropCoordinator: ObservableObject {
                     }
                 } else {
                     self.clearRequest()
-                    self.errorMessage = "Der Datei-Drop lieferte keine lesbare Cover-Datei."
+                    self.errorMessage = L10n.text("The dropped item did not provide a readable cover file.")
                 }
             }
         }
@@ -66,7 +66,7 @@ public final class CoverDropCoordinator: ObservableObject {
     private func expire(_ request: UUID) {
         guard self.request == request else { return }
         cancel()
-        errorMessage = "Die Cover-Datei konnte nicht rechtzeitig geladen werden. Ziehen Sie die Datei erneut auf das Cover-Feld."
+        errorMessage = L10n.text("The cover file took too long to load. Drop it on the cover area again.")
     }
 
     private func finish(_ cover: ConversionSession.PreparedCover?, url: URL, request: UUID,
@@ -82,7 +82,7 @@ public final class CoverDropCoordinator: ObservableObject {
         if let cover {
             session.selectCover(cover)
         } else {
-            errorMessage = "Diese Datei ist kein lesbares Bild: \(url.lastPathComponent)"
+            errorMessage = L10n.text("This file is not a readable image: \(url.lastPathComponent)")
         }
     }
 

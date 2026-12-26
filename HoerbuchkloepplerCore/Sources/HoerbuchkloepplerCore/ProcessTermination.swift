@@ -362,7 +362,7 @@ final class ProcessPipeReader: @unchecked Sendable {
         }
         return queue.sync {
             if exceeded && !requiresCompleteOutput {
-                return Data("[Diagnose gekürzt; letzte \(maximumBytes) Bytes]\n".utf8) + output
+                return Data(L10n.text("[Diagnostics truncated to the last \(String(maximumBytes)) bytes]\n").utf8) + output
             }
             return output
         }

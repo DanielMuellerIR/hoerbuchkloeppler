@@ -8,7 +8,7 @@
 	<array>
 		<dict>
 			<key>CFBundleTypeName</key>
-			<string>Hörbuchklöppler-Projekt</string>
+			<string>Hörbuchklöppler Project</string>
 			<key>CFBundleTypeRole</key>
 			<string>Editor</string>
 			<key>LSHandlerRank</key>
@@ -18,7 +18,7 @@
 		</dict>
 		<dict>
 			<key>CFBundleTypeName</key>
-			<string>Audiodatei</string>
+			<string>Audio File</string>
 			<key>CFBundleTypeRole</key>
 			<string>Viewer</string>
 			<key>LSHandlerRank</key>
@@ -40,7 +40,7 @@
 			<key>UTTypeIdentifier</key>
 			<string>danielmueller.Hoerbuchkloeppler.project</string>
 			<key>UTTypeDescription</key>
-			<string>Hörbuchklöppler-Projekt</string>
+			<string>Hörbuchklöppler Project</string>
 			<key>UTTypeConformsTo</key>
 			<array><string>public.json</string></array>
 			<key>UTTypeTagSpecification</key>
@@ -73,12 +73,12 @@
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 	<key>NSDocumentsFolderUsageDescription</key>
-	<string>Hörbuchklöppler liest Audiodateien und Projekte aus Dokumente und speichert dort Hörbücher und Projekte.</string>
+	<string>Hörbuchklöppler reads audio files and projects from your Documents folder and saves audiobooks and projects there.</string>
 	<key>NSDesktopFolderUsageDescription</key>
-	<string>Hörbuchklöppler liest Audiodateien und Projekte vom Schreibtisch und speichert dort Hörbücher und Projekte.</string>
+	<string>Hörbuchklöppler reads audio files and projects from your Desktop and saves audiobooks and projects there.</string>
 	<key>NSRemovableVolumesUsageDescription</key>
-	<string>Hörbuchklöppler liest Audiodateien und Projekte von externen Laufwerken und speichert dort Hörbücher und Projekte.</string>
+	<string>Hörbuchklöppler reads audio files and projects from external drives and saves audiobooks and projects there.</string>
 	<key>NSDownloadsFolderUsageDescription</key>
-	<string>Hörbuchklöppler liest Audiodateien und Projekte aus dem Downloads-Ordner und speichert dort Hörbücher und Projekte.</string>
+	<string>Hörbuchklöppler reads audio files and projects from your Downloads folder and saves audiobooks and projects there.</string>
 </dict>
 </plist>

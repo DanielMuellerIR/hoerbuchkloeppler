@@ -34,10 +34,8 @@ public struct ConversionPlan: Sendable {
         let limit = AACDurationCheck.wrapFrames / Double(sampleRate)
         return zip(groups, outputURLs).compactMap { group, output in
             guard group.reduce(0.0, { $0 + $1.duration }) >= limit else { return nil }
-            let hours = String(format: "%.2f", locale: Locale(identifier: "de_DE"), limit / 3600)
-            return "\(output.lastPathComponent) erreicht die 32-Bit-Grenze der MP4-Dauer "
-                + "(\(hours) Stunden bei \(sampleRate) Hz). Ältere Player können die Dauer falsch lesen. "
-                + "Bitte die maximale Ausgabedauer verkürzen und überlange Einzelkapitel teilen."
+            let hours = String(format: "%.2f", locale: L10n.language.locale, limit / 3600)
+            return L10n.text("\(output.lastPathComponent) reaches the 32-bit MP4 duration limit (\(hours) hours at \(String(sampleRate)) Hz). Older players may misread the duration. Reduce the maximum output duration and split any chapters that exceed it.")
         }
     }
 
