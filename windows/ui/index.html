@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hörbuchklöppler</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header id="toolbar" aria-label="Projektaktionen">
+    <button id="open" title="Strg+Umschalt+O">Projekt öffnen …</button>
+    <button id="save" title="Strg+S">Projekt speichern …</button>
+    <button id="undo" title="Strg+Z">Rückgängig</button>
+    <button id="redo" title="Strg+Y">Wiederholen</button>
+    <span class="spacer"></span>
+    <button id="importButton" aria-expanded="false" aria-controls="importMenu">Dateien oder Ordner hinzufügen …</button>
+    <div id="importMenu" hidden>
+      <button id="importFiles" title="Strg+O">Dateien hinzufügen …</button>
+      <button id="importFolders">Ordner hinzufügen …</button>
+    </div>
+    <button id="menuButton" aria-label="Weitere Aktionen" aria-expanded="false" aria-controls="appMenu">···</button>
+    <div id="appMenu" hidden>
+      <button id="newWindow" title="Strg+N">Neues Fenster</button>
+      <button id="saveAs">Projekt speichern unter …</button>
+      <button id="checkUpdates">Nach Updates suchen …</button>
+    </div>
+  </header>
+  <div id="workspace">
+    <aside aria-label="Hörbuch-Metadaten">
+      <div id="sidebarScroll">
+        <button id="cover" aria-label="Cover auswählen oder hierherziehen"></button>
+        <button id="removeCover" class="danger flat" hidden>Cover entfernen</button>
+        <div id="metadata"></div>
+      </div>
+      <button id="settings" aria-label="Einstellungen"></button>
+      <section id="toolStatus" aria-label="System-Check"></section>
+    </aside>
+    <main>
+      <div id="empty"><span class="emptyIcon" aria-hidden="true"></span><strong>Audiodateien oder Ordner hierherziehen</strong></div>
+      <section id="chapterPane" aria-label="Kapitel" hidden>
+        <div id="chapterActions">
+          <div class="deleteAllRow"><button id="deleteAll" class="danger">Alle löschen</button></div>
+          <div class="chapterTools">
+            <input id="prefix" aria-label="Titelpräfix" placeholder="Titelpräfix" value="Kapitel">
+            <button id="number">Auswahl nummerieren</button>
+            <button id="up" aria-label="Kapitel nach oben">↑</button>
+            <button id="down" aria-label="Kapitel nach unten">↓</button>
+            <button id="split" title="Kapitel an der aktuellen Abspielposition teilen">Teilen</button>
+            <button id="merge" title="Mit dem unmittelbar folgenden Zeitabschnitt derselben Quelle zusammenführen">Zusammenführen</button>
+          </div>
+        </div>
+        <div id="chapters" role="list" aria-label="Kapitelliste"></div>
+        <div id="playback" hidden>
+          <label for="seek">Abspielposition</label>
+          <input type="range" id="seek" min="0" step="0.01">
+          <output id="time" for="seek"></output>
+        </div>
+      </section>
+      <footer id="exportFooter">
+        <div id="exportControls">
+          <button id="export" class="primary" title="Strg+R">Hörbuch erzeugen</button>
+          <div id="busy" hidden><progress aria-label="Vorgang läuft"></progress> <span></span> <button id="cancelWork">Abbrechen</button></div>
+        </div>
+        <button id="cli" aria-label="CLI öffnen" title="CLI öffnen">-&gt; CLI</button>
+      </footer>
+    </main>
+  </div>
+  <section id="importStatus" aria-label="Importstatus" hidden>
+    <div id="importProgress" role="status">
+      <progress aria-label="Importfortschritt"></progress><span></span><button id="cancelImport">Import abbrechen</button>
+    </div>
+    <ul id="importIssues"></ul>
+  </section>
+  <p id="connection" role="alert" hidden></p>
+  <dialog id="dialog" aria-labelledby="dialogTitle"></dialog>
+</body>
+</html>

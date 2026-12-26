@@ -1,0 +1,37 @@
+[package]
+name = "hbk-desktop"
+version = "1.4.46"
+edition = "2021"
+publish = false
+
+[[bin]]
+name = "Hoerbuchkloeppler"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = "2"
+
+[dependencies]
+hbk-book = { path = "../crates/book" }
+hbk-import = { path = "../crates/import" }
+hbk-media = { path = "../crates/media" }
+hbk-platform = { path = "../crates/platform" }
+hbk-playback = { path = "../crates/playback" }
+hbk-update = { path = "../crates/update" }
+base64 = "0.22"
+image = { version = "0.25", default-features = false, features = ["png","jpeg"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tauri = "2"
+tauri-plugin-dialog = "2"
+tauri-plugin-single-instance = "2"
+tempfile = "3"
+uuid = {version = "1",features=["v4"]}
+arboard = {version="3",default-features=false}
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features=["Win32_Storage_FileSystem","Win32_Foundation","Win32_System_Console"] }
+
+[features]
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]

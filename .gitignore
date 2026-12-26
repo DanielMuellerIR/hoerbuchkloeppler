@@ -36,3 +36,12 @@ test.txt
 
 # Prozessweite Sperre des sicheren Commit-Workflows
 .commit-lock
+
+# Windows-Build und von Tauri erzeugte Berechtigungsschemata
+/windows/target/
+/windows/desktop/gen/
+/windows/out/
+/tests/parity/__pycache__/
+/windows/packaging/__pycache__/
+/tests/windows/__pycache__/
+/windows/tools/__pycache__/

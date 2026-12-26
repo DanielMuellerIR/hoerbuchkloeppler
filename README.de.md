@@ -10,6 +10,12 @@ M4B, MP4, WAV und FLAC. Beide übernehmen eingebettete Kapitel aus M4A,
 M4B und MP4. Der MP4-Index steht am Anfang der Ausgabedatei, damit Player
 schon während des Ladens auf die Kapitel zugreifen können.
 
+Für [Windows 11 x64](windows/README.md) gibt es eine Desktop-App und eine
+CLI mit gemeinsamem Rust-Kern. Beide lesen Projekte der Version 1. Hörbücher
+werden auf lokalem NTFS gespeichert. Für AAC verwendet Windows den Encoder
+von FFmpeg mit der gewählten Zielbitrate. Private Updates benötigen einen
+eingerichteten Kanal. Die folgenden Bauanleitungen gelten für macOS.
+
 ## Audioqualität und Dateigröße
 
 Die Voreinstellung für Sprache ist Mono-AAC mit 48 kbit/s und 32 kHz.

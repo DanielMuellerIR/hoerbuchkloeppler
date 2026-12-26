@@ -1,0 +1,16 @@
+[package]
+name = "hbk-import"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+hbk-book = { path = "../book" }
+hbk-platform = { path = "../platform" }
+dunce = "1"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+serde_json = "1"
+uuid = { version = "1", features = ["v4"] }
+
+[dev-dependencies]
+tempfile = "3"

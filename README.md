@@ -10,6 +10,12 @@ MP4, WAV and FLAC files. Both preserve embedded chapters from M4A, M4B
 and MP4 files. The MP4 index sits at the start of the output file so
 players can read the chapter list while the audio is still loading.
 
+A [Windows 11 x64 build](windows/README.md) is available from source.
+The desktop app and CLI share a Rust engine and read version 1 projects.
+Save audiobooks to a local NTFS drive. Windows uses FFmpeg's AAC encoder
+at the selected target bitrate. Private updates require a configured feed.
+The macOS build instructions below remain unchanged.
+
 ## Audio quality and file size
 
 The default for narration is mono AAC at 48 kbit/s and 32 kHz. The

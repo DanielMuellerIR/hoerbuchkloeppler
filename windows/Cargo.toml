@@ -1,0 +1,7 @@
+[workspace]
+members = ["crates/*", "desktop"]
+resolver = "2"
+
+[profile.release]
+strip = true
+lto = "thin"

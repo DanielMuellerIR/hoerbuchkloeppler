@@ -1,0 +1,23 @@
+[package]
+name = "hbk-cli"
+version = "1.4.46"
+edition = "2021"
+
+[[bin]]
+name = "kloeppler"
+path = "src/main.rs"
+
+[dependencies]
+hbk-book = { path = "../book" }
+hbk-import = { path = "../import" }
+hbk-media = { path = "../media" }
+hbk-platform = { path = "../platform" }
+hbk-update = { path = "../update" }
+dunce = "1"
+serde_json = "1"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Console"] }

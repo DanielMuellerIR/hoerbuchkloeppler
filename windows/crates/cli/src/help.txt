@@ -1,0 +1,62 @@
+OVERVIEW: Ein Kommandozeilen-Tool zum Generieren von M4B Hörbüchern aus
+Audiodateien.
+
+USAGE: kloeppler [<options>] [<folder-path>]
+
+ARGUMENTS:
+  <folder-path>           Der absolute Pfad zum Ordner, der die Audiodateien
+                          enthält.
+
+OPTIONS:
+  --project <project>     Versioniertes .hkproject mit bearbeiteter Reihenfolge
+                          öffnen.
+  --file <file>           Audiodatei in expliziter Reihenfolge; Option je Datei
+                          wiederholen.
+  --inspect               Quellen analysieren und Ausgabeplanung anzeigen, ohne
+                          Dateien anzulegen.
+  --format <format>       Ausgabeformat text oder json; Konvertierungen liefern
+                          mit json versionierte JSON-Laufereignisse. (default:
+                          text)
+  -m, --mode <mode>       Der Kodierungsmodus: 'parallel' (Performance) oder
+                          'standard' (Sequenziell).
+  --bitrate <bitrate>     Die Ziel-Bitrate, z.B. '48k' oder '64k'.
+  --samplerate <samplerate>
+                          Die Abtastrate (Sample Rate) in Hz, z.B. 48000.
+  --max-duration <max-duration>
+                          Maximale Dauer pro Ausgabedatei in Stunden. Längere
+                          Bücher werden auf -01, -02 ... aufgeteilt (0 =
+                          unbegrenzt).
+  --title <title>         Setzt den Buchtitel explizit (überschreibt die aus
+                          den Tags erkannten Kandidaten). Wird auch für den
+                          Ausgabe-Dateinamen verwendet.
+  --author <author>       Setzt den Autor explizit (überschreibt die aus den
+                          Tags erkannten Kandidaten, z.B. wenn dort Übersetzer
+                          mit drinstehen).
+  --genre <genre>         Setzt das Genre explizit.
+  --cover <cover>         Verwendet die angegebene Bilddatei als Cover.
+  --no-cover              Erzeugt das Hörbuch ohne Cover, auch wenn die Quelle
+                          eines enthält.
+  --mono                  Kodiert das Hörbuch in Mono.
+  --stereo                Kodiert das Hörbuch in Stereo.
+  -o, --output <output>   Ausgabeziel: Ordner (Datei heißt dann <Titel>.m4b)
+                          oder vollständiger .m4b-Pfad. Ohne Angabe landet die
+                          Datei wie bisher im Eltern-Ordner der Quelle — bei
+                          Quellen auf vollen/schreibgeschützten Datenträgern
+                          ist --output nötig.
+  -v, --verbose           Aktiviert ausführliches Logging aller Pfade und
+                          Vorgänge.
+  -f, --force             Überschreibt die Ausgabedatei ohne Nachfrage.
+  --workers <workers>     Maximale Encoding-Prozesse (1–32); automatisch
+                          höchstens vier.
+  --import-workers <import-workers>
+                          Gleichzeitige Quellanalysen (1–8, Default 4).
+  --analyze-loudness      Buchlautheit in einem zusätzlichen Durchlauf messen.
+                          Bei Direktkodierung entfallen temporäre WAV-Dateien.
+  --normalize-loudness    Buchweit auf -18 LUFS angleichen, durch
+                          Spitzenreserve begrenzt; impliziert Analyse.
+  --narrator <narrator>   Sprecher; wird als MP4-Komponist gespeichert.
+  --series <series>       Hörbuchreihe; wird als MP4-Gruppierung gespeichert.
+  --volume-number <volume-number>
+                          Bandnummer (1–65535).
+  --language <language>   Audiosprache als ISO-639-Code, z.B. deu oder eng.
+  -h, --help              Show help information.
