@@ -31,7 +31,7 @@ struct SourceDiscoveryTests {
         #expect(session.audioFiles.map { $0.url.lastPathComponent } == [
             "Original-B.wav", "Original-A.wav"
         ])
-        #expect(session.eventLogs.contains { $0.message.contains("Mehrere Ordner-Einträge") })
+        #expect(session.eventLogs.contains { $0.message.contains(expectedText("Multiple folder entries", de: "Mehrere Ordner-Einträge")) })
     }
 
     @Test("Name und Fallback-Kapiteltitel folgen dem Linknamen, gelesen wird das Ziel")
@@ -112,7 +112,7 @@ struct SourceDiscoveryTests {
 
         #expect(loaded.files.isEmpty)
         #expect(loaded.failures.first?.reason == .noAudioTrack)
-        #expect(!session.eventLogs.contains { $0.message.contains("Keine Kapitel") })
+        #expect(!session.eventLogs.contains { $0.message.contains(expectedText("No chapters found", de: "Keine Kapitel")) })
 
         let folderSession = ConversionSession(settings: AudioSettings())
         folderSession.logSink = { _ in }
@@ -120,7 +120,7 @@ struct SourceDiscoveryTests {
         await folderSession.prepareFolder(directory, analyzeArtwork: false)
         #expect(folderSession.audioFiles.isEmpty)
         #expect(folderSession.lastImportFailures.first?.reason == .noAudioTrack)
-        #expect(folderSession.importErrorMessage?.contains("vollständig verworfen") == true)
+        #expect(folderSession.importErrorMessage?.contains(expectedText("entire import was discarded", de: "vollständig verworfen")) == true)
 
         let valid = directory.appendingPathComponent("Gueltig", isDirectory: true)
         try FileManager.default.createDirectory(at: valid, withIntermediateDirectories: false)

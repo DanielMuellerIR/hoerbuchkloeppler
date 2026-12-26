@@ -327,7 +327,7 @@ struct CancellationIsolationTests {
         #expect(session.progress == 0.6)
         #expect(session.eventLogs.map(\.message) == [
             "Vor dem Abschluss",
-            "Vorgang mit Fehlern beendet."
+            expectedText("Operation completed with errors.", de: "Vorgang mit Fehlern beendet.")
         ])
         #expect(session.completedOutputURLs == [output])
         #expect(session.lastConversionSucceeded == false)
@@ -511,9 +511,9 @@ struct CancellationIsolationTests {
 
         let messages = session.eventLogs.map(\.message)
         #expect(messages.count == 2)
-        #expect(messages.first == "Vorgang wird abgebrochen und bereinigt.")
-        #expect(messages.last?.contains("keine gültige Besitzer-Markierung") == true)
-        #expect(session.conversionStatus == "Abgebrochen")
+        #expect(messages.first == expectedText("Canceling and cleaning up.", de: "Vorgang wird abgebrochen und bereinigt."))
+        #expect(messages.last?.contains(expectedText("no valid ownership marker", de: "keine gültige Besitzer-Markierung")) == true)
+        #expect(session.conversionStatus == expectedText("Canceled", de: "Abgebrochen"))
         #expect(!session.isCurrentConversion(context.id))
     }
 

@@ -1,6 +1,6 @@
 import Foundation
 
-/// Maschinenwerte bleiben unabhängig von den deutschen Fortschrittstexten.
+/// Maschinenwerte bleiben unabhängig von den lokalisierten Fortschrittstexten.
 public enum ConversionPhase: String, Codable, Sendable, CaseIterable {
     case idle
     case input
@@ -16,8 +16,8 @@ public struct ConversionRunState: Sendable {
     public var isConverting = false
     public var showOverlay = false
     public var progress = 0.0
-    public var status = "Bereit"
-    public var phase = "Bereit"
+    public var status = L10n.text("Ready")
+    public var phase = L10n.text("Ready")
     public var machinePhase: ConversionPhase = .idle
     public var completedOutputs: [URL] = []
     public var succeeded: Bool?

@@ -56,9 +56,9 @@ struct ImportLifecycleTests {
 
         session.resetSession()
 
-        #expect(session.conversionPhase == "Bereit")
+        #expect(session.conversionPhase == expectedText("Ready", de: "Bereit"))
         #expect(session.completedOutputURLs.isEmpty)
-        #expect(session.conversionStatus == "Bereit")
+        #expect(session.conversionStatus == expectedText("Ready", de: "Bereit"))
         #expect(session.progress == 0.0)
         #expect(session.lastConversionSucceeded == nil)
         #expect(!session.isConverting)
@@ -125,8 +125,8 @@ struct ImportLifecycleTests {
 
         #expect(session.audioFiles.map(\.chapterTitle) == ["Link 1", "Link 2"])
         #expect(session.audioFiles.allSatisfy { $0.sourceURL == link })
-        #expect(session.eventLogs.contains { $0.message.contains("2 Audiodateien mit 4 Kapiteln") })
-        #expect(session.eventLogs.contains { $0.message.contains("lesen dieselbe Audiodatei") })
+        #expect(session.eventLogs.contains { $0.message.contains(expectedText("2 audio files with 4 chapters", de: "2 Audiodateien mit 4 Kapiteln")) })
+        #expect(session.eventLogs.contains { $0.message.contains(expectedText("refer to the same audio file", de: "lesen dieselbe Audiodatei")) })
     }
 
     /// Ordner plus eine Datei daraus in einem Drop liefern denselben Pfad
@@ -147,10 +147,10 @@ struct ImportLifecycleTests {
 
         #expect(session.audioFiles.count == 1)
         #expect(session.eventLogs.contains {
-            $0.message.contains("Kapitel 1.mp3 wurde mehrfach übergeben")
+            $0.message.contains(expectedText("Kapitel 1.mp3 was submitted more than once", de: "Kapitel 1.mp3 wurde mehrfach übergeben"))
         })
         #expect(!session.eventLogs.contains {
-            $0.message.contains("lesen dieselbe Audiodatei")
+            $0.message.contains(expectedText("refer to the same audio file", de: "lesen dieselbe Audiodatei"))
         })
     }
 
@@ -206,7 +206,7 @@ struct ImportLifecycleTests {
         #expect(session.lastImportFailures == [
             AudioImportFailure(sourceURL: brokenURL, reason: .analysisFailed)
         ])
-        #expect(session.importErrorMessage?.contains("vollständig verworfen") == true)
+        #expect(session.importErrorMessage?.contains(expectedText("entire import was discarded", de: "vollständig verworfen")) == true)
         #expect(!session.isImporting)
     }
 
@@ -236,7 +236,7 @@ struct ImportLifecycleTests {
 
         #expect(session.audioFiles.isEmpty)
         #expect(session.lastImportFailures.map(\.source) == [.dropItem(position: 2, total: 2)])
-        #expect(session.importErrorMessage?.contains("Drop-Element 2 von 2") == true)
+        #expect(session.importErrorMessage?.contains(expectedText("Dropped item 2 of 2", de: "Drop-Element 2 von 2")) == true)
         #expect(session.importErrorMessage?.contains("Datei nicht verfügbar") == true)
         #expect(!session.isImporting)
     }

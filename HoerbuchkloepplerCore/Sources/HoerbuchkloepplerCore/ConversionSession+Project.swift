@@ -114,7 +114,7 @@ extension ConversionSession {
     /// zusätzliche Dauerprüfung und Direktkodierung nutzen App und CLI
     /// `openProjectAsync(from:)`.
     public func openProject(from url: URL) throws {
-        guard !isConverting else { throw ProjectError.invalid("Während einer Konvertierung kann kein Projekt geöffnet werden.") }
+        guard !isConverting else { throw ProjectError.invalid(L10n.text("A project cannot be opened during conversion.")) }
         projectOperation = UUID()
         let project = try AudiobookProject.read(from: url)
         let bindings = Self.projectBindings(in: project, at: url)
@@ -145,7 +145,7 @@ extension ConversionSession {
         bindings: [UUID: ProjectSourceBinding], issues: [ProjectSourceIssue],
         artwork: PreparedEmbeddedArtwork?
     ) throws {
-        guard !isConverting else { throw ProjectError.invalid("Während einer Konvertierung kann kein Projekt geöffnet werden.") }
+        guard !isConverting else { throw ProjectError.invalid(L10n.text("A project cannot be opened during conversion.")) }
         // Erst vollständig dekodieren, danach bestehenden Zustand ersetzen.
         resetSession()
         audioFiles = files
@@ -190,7 +190,7 @@ extension ConversionSession {
 
     public func openProjectAsync(from url: URL, importWorkerLimit: Int? = nil) async throws {
         try Task.checkCancellation()
-        guard !isConverting else { throw ProjectError.invalid("Während einer Konvertierung kann kein Projekt geöffnet werden.") }
+        guard !isConverting else { throw ProjectError.invalid(L10n.text("A project cannot be opened during conversion.")) }
         let operation = UUID(); projectOperation = operation
         let previousFiles = audioFiles
         let previousMetadata = bookMetadata
@@ -215,12 +215,12 @@ extension ConversionSession {
         // Vorgang ersetzt. Das still zu schlucken hieße: Das Projekt öffnet
         // sich einfach nicht, ohne dass jemand erfährt warum.
         guard projectOperation == operation else {
-            throw ProjectError.invalid("Das Öffnen wurde durch eine andere Aktion unterbrochen; bitte erneut öffnen.")
+            throw ProjectError.invalid(L10n.text("Another action interrupted opening the project. Try opening it again."))
         }
         guard previousFiles == audioFiles, previousMetadata == bookMetadata, previousSettings == settings,
               previousCoverRevision == coverRevision, previousCoverPath == coverPath,
               previousCoverSuppressed == isCoverSuppressed else {
-            throw ProjectError.invalid("Das aktive Projekt wurde beim Öffnen bearbeitet. Bitte erneut öffnen.")
+            throw ProjectError.invalid(L10n.text("The active project was edited while opening a project. Try opening it again."))
         }
         try applyProject(project, from: url, files: files, bindings: bindings, issues: issues, artwork: artwork)
     }
@@ -247,9 +247,9 @@ extension ConversionSession {
         // geschrieben wurde — der Konfliktfall eine Zeile weiter meldet sich
         // aus demselben Grund.
         guard projectOperation == operation else {
-            throw ProjectError.invalid("Das Speichern wurde durch eine andere Aktion unterbrochen; bitte erneut speichern.")
+            throw ProjectError.invalid(L10n.text("Another action interrupted the save. Save again."))
         }
-        guard files == audioFiles else { throw ProjectError.invalid("Kapitel wurden während des Speicherns verändert; bitte erneut speichern.") }
+        guard files == audioFiles else { throw ProjectError.invalid(L10n.text("Chapters changed during the save. Save again.")) }
         let savedCoverImage = coverImage
         let savedCoverData = embeddedCoverData
         let project = project(with: chapters)
@@ -271,7 +271,7 @@ extension ConversionSession {
         // Ein Import oder Öffnen darf den bereits geschriebenen Stand nicht an
         // seinen eigenen, inzwischen aktiven Zustand binden.
         guard projectOperation == operation else {
-            throw ProjectError.invalid("Die Projektdatei wurde geschrieben. Eine andere Aktion hat inzwischen das aktive Projekt verändert.")
+            throw ProjectError.invalid(L10n.text("The project file was saved. Another action has since changed the active project."))
         }
         rememberProjectSourceOrigins(bindingsByOrigin)
         loadedProjectURL = url
@@ -280,7 +280,7 @@ extension ConversionSession {
               savedCoverImage === coverImage, savedCoverData == embeddedCoverData,
               project.coverSuppressed == isCoverSuppressed else {
             try? refreshProjectSourceIssues(policy: .cachedOnly)
-            throw ProjectError.invalid("Die Projektdatei enthält den Stand vor den letzten Änderungen. Bitte erneut speichern.")
+            throw ProjectError.invalid(L10n.text("The saved project does not include your latest changes. Save again."))
         }
     }
 
@@ -345,7 +345,7 @@ extension ConversionSession {
         try Task.checkCancellation()
         guard projectOperation == operation, files == audioFiles,
               bindings == (try? projectBindings(for: files)) else {
-            throw ProjectError.invalid("Das Projekt wurde während der Prüfung verändert; bitte erneut starten.")
+            throw ProjectError.invalid(L10n.text("The project changed during verification. Try again."))
         }
         recordProjectSourceIssues(issues, for: bindings)
     }
@@ -418,7 +418,7 @@ extension ConversionSession {
         projectSourceOrigins[derivedChapterID] = projectSourceOrigins(of: chapterID)
     }
 
-    private static let conflictingProjectSources = "Zusammengeführtes Kapitel hat unterschiedliche Quellfingerprints. Bitte die Zusammenführung rückgängig machen."
+    private static let conflictingProjectSources = L10n.text("The merged chapter has inconsistent source fingerprints. Undo the merge.")
 
     private func projectBindings(for files: [AudioFile]) throws -> [UUID: ProjectSourceBinding] {
         guard !projectSourcesByOrigin.isEmpty else { return [:] }
@@ -524,7 +524,7 @@ extension ConversionSession {
             let reason: String
             guard !changedPaths.contains(binding.id),
                   visible.resolvingSymlinksInPath() == readURL.resolvingSymlinksInPath() else {
-                return ProjectSourceIssue(id: binding.id, path: visible.path, reason: "Verknüpfung wurde verändert")
+                return ProjectSourceIssue(id: binding.id, path: visible.path, reason: L10n.text("The link has changed"))
             }
             switch fingerprints.verify(readURL, expectedSHA256: binding.content.sha256, policy: policy) {
             case .unchanged(let identity):
@@ -539,13 +539,13 @@ extension ConversionSession {
                        FoundFile(source: visible, resolved: readURL).isChapterContainer,
                        !fingerprints.hasCheckedDuration(at: readURL, identity: identity) {
                         return ProjectSourceIssue(id: binding.id, path: visible.path,
-                            reason: "Dauer der Projektquelle muss vor dem Export asynchron geprüft werden")
+                            reason: L10n.text("The duration of the project source must be checked asynchronously before export"))
                     }
                     return nil
                 }
-                reason = "Quelle wurde verändert"
-            case .changed: reason = "Quelle wurde verändert"
-            case .unreadable: reason = "Quelle fehlt oder ist nicht lesbar"
+                reason = L10n.text("The source has changed")
+            case .changed: reason = L10n.text("The source has changed")
+            case .unreadable: reason = L10n.text("The source is missing or unreadable")
             }
             return ProjectSourceIssue(id: binding.id, path: visible.path, reason: reason)
         }

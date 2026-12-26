@@ -165,7 +165,7 @@ enum SourceDiscovery {
         ) else {
             return FileDiscoveryResult(
                 files: [],
-                failureDescription: "\(url.path): Ordner kann nicht gelesen werden."
+                failureDescription: L10n.text("\(url.path): Couldn’t read the folder.")
             )
         }
 

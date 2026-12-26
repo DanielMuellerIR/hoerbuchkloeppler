@@ -26,7 +26,7 @@ final class ProjectFingerprintStore: Sendable {
 
     func fingerprint(_ url: URL) throws -> String {
         guard let identity = readableIdentity(at: url) else {
-            throw ProjectError.invalid("Quelle fehlt: \(url.lastPathComponent)")
+            throw ProjectError.invalid(L10n.text("Source missing: \(url.lastPathComponent)"))
         }
         let key = url.standardizedFileURL
         if let cached = entries.withLock({ $0[key] }), cached.identity == identity {
@@ -57,7 +57,7 @@ final class ProjectFingerprintStore: Sendable {
         let fingerprint = try ProjectSource.fingerprintSnapshot(url)
         guard identity.matchesContentSnapshot(fingerprint.identity),
               readableIdentity(at: url) == fingerprint.identity else {
-            throw ProjectError.invalid("Quelle wurde während der Prüfung verändert.")
+            throw ProjectError.invalid(L10n.text("The source changed during verification."))
         }
         let key = url.standardizedFileURL
         entries.withLock { $0[key] = fingerprint }

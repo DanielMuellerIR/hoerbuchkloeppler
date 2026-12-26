@@ -10,6 +10,10 @@ MP4, WAV and FLAC files. Both preserve embedded chapters from M4A, M4B
 and MP4 files. The MP4 index sits at the start of the output file so
 players can read the chapter list while the audio is still loading.
 
+The app and CLI use German if your first preferred language in macOS is
+German. Otherwise they use English. Restart the app after changing the
+language. The CLI option `--language` sets the audio language of the book.
+
 ## Audio quality and file size
 
 The default for narration is mono AAC at 48 kbit/s and 32 kHz. The
@@ -26,8 +30,8 @@ Import a folder or drop audio files into the app. Each file without
 chapter markers becomes one chapter. Edit titles, drag chapters to reorder them, or
 select a group and number it with a common prefix.
 
-To split a chapter, play it from the chapter list and click **Teilen**
-(Split) at the desired position. **Zusammenführen** (Merge) joins the
+To split a chapter, play it from the chapter list and click **Split**
+at the desired position. **Merge** joins the
 selected chapter to the next one when their ranges are adjacent in the
 same source file. Save your work with Cmd+S as a `.hkproject`. The project
 references the source audio and stores the chapter edits, metadata, cover,

@@ -14,15 +14,15 @@ enum LoudnessAnalyzer {
             let measurement = try measure?() ?? measureBook(plan: job.plan, encoder: encoder)
             let gain = job.settings.normalizeLoudness ? measurement.gainDB : 0
             let gainDescription = job.settings.normalizeLoudness
-                ? "; gemeinsamer Gain: \(gain) dB"
-                : "; Analyse ohne Pegeländerung"
+                ? L10n.text(". Gain across the book: \(String(gain)) dB")
+                : L10n.text(". Analysis only, no level adjustment")
             session.enqueueLog(measurement.description + gainDescription, type: .info, runID: context.id)
             return context.isCancelled ? nil : gain
         } catch {
             guard !context.isCancelled else { return nil }
             if job.settings.normalizeLoudness {
                 session.enqueueLog(
-                    "Lautheitsanalyse fehlgeschlagen: \(error.localizedDescription)",
+                    L10n.text("Loudness analysis failed: \(error.localizedDescription)"),
                     type: .highlight,
                     runID: context.id
                 )
@@ -33,7 +33,7 @@ enum LoudnessAnalyzer {
             // Nach reiner Informationsanalyse darf die Kodierung trotzdem starten.
             context.clearSegmentFailure()
             session.enqueueLog(
-                "Lautheitsanalyse fehlgeschlagen, die Konvertierung läuft ohne Messwert weiter: \(error.localizedDescription)",
+                L10n.text("Loudness analysis failed. Continuing conversion without a measurement: \(error.localizedDescription)"),
                 type: .highlight,
                 runID: context.id
             )
@@ -65,9 +65,9 @@ enum LoudnessAnalyzer {
             input = .segments(segments)
             format = ""
         }
-        session.enqueueLog("Lautheitsanalyse: zusätzlicher Messdurchlauf für das gesamte Buch.",
+        session.enqueueLog(L10n.text("Loudness analysis requires an additional pass over the entire audiobook."),
                            type: .info, runID: context.id)
-        session.enqueueSegmentReset(title: "Buchlautheit messen", phase: .measuringLoudness, runID: context.id)
+        session.enqueueSegmentReset(title: L10n.text("Measuring audiobook loudness"), phase: .measuringLoudness, runID: context.id)
         let process = Process()
         process.executableURL = encoder.executableURL
         process.arguments = ["-nostdin", "-hide_banner", "-nostats"] + (try input.arguments(in: directory)) + [
@@ -94,4 +94,24 @@ enum LoudnessAnalyzer {
         try ConversionPlanner.validateInputSnapshots(for: files, expected: plan.inputSnapshots)
         return try LoudnessMeasurement.parse(data)
     }
+}
+
+// Die reine Pegelberechnung lässt sich auch ohne das macOS-Ressourcenbundle testen.
+extension LoudnessError: LocalizedError {
+    var errorDescription: String? {
+        switch self {
+        case .noFiniteMeasurement:
+            L10n.text("Couldn’t measure a finite loudness value. The audio may be silent or too short.")
+        case .bookDecodingFailed:
+            L10n.text("Audiobook decoding failed or was canceled.")
+        case .analysisFailed(let diagnostic):
+            L10n.text("ffmpeg loudness analysis failed: \(diagnostic)")
+        case .incompleteToolOutput:
+            L10n.text("ffmpeg loudness analysis returned incomplete output.")
+        }
+    }
+}
+
+extension LoudnessMeasurement {
+    var description: String { L10n.text("Audiobook loudness: \(String(integratedLUFS)) LUFS, true peak: \(String(truePeakDB)) dBTP") }
 }

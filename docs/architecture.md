@@ -13,6 +13,22 @@
 Die Frontends enthalten **keine** Konvertierungslogik — die steckt komplett im
 Core.
 
+## Sprachauswahl
+
+`L10n.swift` im Core wertet die erste bevorzugte Sprache einmal pro Prozess
+aus. Deutsch einschließlich der regionalen Varianten ergibt `de`, alle
+anderen Sprachen ergeben `en`. Vor dem Start von SwiftUI setzt die App die
+Menüsprache im flüchtigen Argumentbereich, damit AppKit bei einer nicht
+unterstützten Erstsprache kein nachrangiges Deutsch auswählt.
+
+App, AppSupport, Core und CLI verwenden den englischen Text in `L10n.text(…)`
+als Schlüssel und Rückfalltext. Deutsche Übersetzungen liegen im Core unter
+`Resources/de.lproj/Localizable.strings`. Bei Änderungen beide Stellen
+pflegen und bei Interpolationen die Platzhalter beachten (`%@` für Strings,
+`%lld` für Swift-Int). Die App liefert Dokumenttypen und Zugriffsgründe über
+`en.lproj/InfoPlist.strings` und `de.lproj/InfoPlist.strings`. Projektinhalte,
+Tags des Benutzers, Kommandozeilenoptionen und JSON-Kennungen bleiben erhalten.
+
 ## Execution-Engine
 
 - Externe Tools laufen als eigene Prozessgruppen. `ProcessRunner` liest begrenzte vollständige Ausgaben, `ProcessPipeReader` liefert auch laufende Diagnose- und Fortschrittsdaten.

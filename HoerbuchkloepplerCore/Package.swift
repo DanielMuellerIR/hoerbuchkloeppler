@@ -3,6 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "HoerbuchkloepplerCore",
+    defaultLocalization: "en",
     platforms: [
         .macOS(.v13)
     ],
@@ -24,7 +25,7 @@ let package = Package(
         .target(
             name: "HoerbuchkloepplerCore",
             dependencies: [],
-            resources: [.copy("Resources/bin")]),
+            resources: [.copy("Resources/bin"), .process("Resources/de.lproj")]),
         .target(
             name: "HoerbuchkloepplerAppSupport",
             dependencies: ["HoerbuchkloepplerCore"]),

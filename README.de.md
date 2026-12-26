@@ -10,6 +10,11 @@ M4B, MP4, WAV und FLAC. Beide übernehmen eingebettete Kapitel aus M4A,
 M4B und MP4. Der MP4-Index steht am Anfang der Ausgabedatei, damit Player
 schon während des Ladens auf die Kapitel zugreifen können.
 
+App und CLI verwenden Deutsch, wenn Deutsch in macOS an erster Stelle der
+bevorzugten Sprachen steht. Sonst verwenden sie Englisch. Nach einer Änderung
+startest du die App neu. Die CLI-Option `--language` legt die Audiosprache
+des Hörbuchs fest.
+
 ## Audioqualität und Dateigröße
 
 Die Voreinstellung für Sprache ist Mono-AAC mit 48 kbit/s und 32 kHz.

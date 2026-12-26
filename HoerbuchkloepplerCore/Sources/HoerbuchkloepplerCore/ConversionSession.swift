@@ -273,7 +273,7 @@ public final class ConversionSession: ObservableObject, Identifiable {
     private nonisolated let mediaInfoCoordinator = ToolProcessCoordinator()
     @Published public var title: String = ""
     @Published public var author: String = ""
-    @Published public var genre: String = "Hörbuch"
+    @Published public var genre: String = L10n.text("Audiobook")
     @Published public var narrator = ""
     @Published public var series = ""
     @Published public var volumeNumber = ""
@@ -609,8 +609,8 @@ public final class ConversionSession: ObservableObject, Identifiable {
         logString.append(contentsOf: appendedText)
         let timeStr = ConversionSession.logDateFormatter.string(from: entry.date)
         let prefix = switch type {
-        case .warning: "Warnung: "
-        case .error: "Fehler: "
+        case .warning: L10n.text("Warning: ")
+        case .error: L10n.text("Error: ")
         default: ""
         }
         emit("[\(timeStr)] \(prefix)\(message)")
@@ -702,7 +702,7 @@ public final class ConversionSession: ObservableObject, Identifiable {
 
         case let .segmentReset(title, phase, runID):
             guard isCurrentConversion(runID) else { return }
-            conversionPhase = title ?? "AAC-Encoding"
+            conversionPhase = title ?? L10n.text("AAC encoding")
             runState.machinePhase = phase
             segmentProgress = [:]
             if let title {
@@ -730,11 +730,11 @@ public final class ConversionSession: ObservableObject, Identifiable {
             progress = success ? 1.0 : progress
             lastConversionSucceeded = success
             if cancelled {
-                conversionStatus = "Abgebrochen"
+                conversionStatus = L10n.text("Canceled")
             } else {
-                conversionStatus = success ? "Erfolgreich abgeschlossen" : "Mit Fehlern beendet"
+                conversionStatus = success ? L10n.text("Completed successfully") : L10n.text("Completed with errors")
                 addLog(
-                    success ? "Alle Vorgänge beendet." : "Vorgang mit Fehlern beendet.",
+                    success ? L10n.text("All operations completed.") : L10n.text("Operation completed with errors."),
                     type: success ? .highlight : .error
                 )
             }
@@ -742,8 +742,8 @@ public final class ConversionSession: ObservableObject, Identifiable {
 
         case let .cancellationStarted(runID):
             guard isCurrentConversion(runID) else { return }
-            conversionStatus = "Abbruch läuft …"
-            addLog("Vorgang wird abgebrochen und bereinigt.", type: .info)
+            conversionStatus = L10n.text("Canceling…")
+            addLog(L10n.text("Canceling and cleaning up."), type: .info)
 
         case let .barrier(continuation):
             continuation.resume()
@@ -751,13 +751,14 @@ public final class ConversionSession: ObservableObject, Identifiable {
     }
     
     public func logCurrentSettings() {
-        addLog("Aktuelle Einstellungen (geladen aus Speicher):", type: .info)
-        addLog("   - Mono: \(settings.isMono ? "Ja" : "Nein")", type: .info)
+        addLog(L10n.text("Current settings (loaded from disk):"), type: .info)
+        addLog("   - Mono: \(settings.isMono ? L10n.text("Yes") : L10n.text("No"))", type: .info)
         addLog("   - Bitrate: \(settings.bitrate)", type: .info)
-        addLog("   - Abtastrate: \(settings.sampleRate) Hz", type: .info)
-        let maximumDuration = settings.maxDurationHours.map { "\($0) Std." } ?? "Unbegrenzt"
-        addLog("   - Maximale Dauer: \(maximumDuration)", type: .info)
-        addLog("   - Parallelmodus: \(settings.useParallelEncoding ? "Aktiviert" : "Deaktiviert")", type: .info)
+        addLog(L10n.text("   - Sample rate: \(String(settings.sampleRate)) Hz"), type: .info)
+        let maximumDuration = settings.maxDurationHours.map { L10n.text("\(String($0)) h") } ?? L10n.text("No limit")
+        addLog(L10n.text("   - Maximum duration: \(maximumDuration)"), type: .info)
+        let parallel = settings.useParallelEncoding ? L10n.text("Enabled") : L10n.text("Disabled")
+        addLog(L10n.text("   - Parallel mode: \(parallel)"), type: .info)
     }
 
     private func initSegmentProgress(index: Int, filename: String) {
@@ -815,7 +816,7 @@ public final class ConversionSession: ObservableObject, Identifiable {
         self.infoRequestToken = token
         let context = mediaInfoCoordinator.begin()
         self.isFetchingInfo = true
-        self.selectedFileInfoText = "Lade Informationen..."
+        self.selectedFileInfoText = L10n.text("Loading information…")
         self.showInfoSheet = true
 
         let fileURL = file.url
@@ -852,7 +853,7 @@ public final class ConversionSession: ObservableObject, Identifiable {
     public var totalDuration: TimeInterval { audioFiles.reduce(0) { $0 + $1.duration } }
 
     func clearMetadata() {
-        self.title = ""; self.author = ""; self.genre = "Hörbuch"
+        self.title = ""; self.author = ""; self.genre = L10n.text("Audiobook")
         narrator = ""; series = ""; volumeNumber = ""; language = ""
         self.coverImage = nil; self.coverPath = nil; self.embeddedCoverData = nil
         self.isCoverSuppressed = false
@@ -895,7 +896,7 @@ public final class ConversionSession: ObservableObject, Identifiable {
         pendingImport = batch
         importCompletedItems = 0
         importTotalItems = batch.remainingItems
-        importDetail = "Dateien suchen und analysieren …"
+        importDetail = L10n.text("Finding and analyzing files…")
         isImporting = batch.remainingItems > 0
         importErrorMessage = nil
         lastImportFailures = []
@@ -1058,7 +1059,7 @@ public final class ConversionSession: ObservableObject, Identifiable {
             abandonPendingImport()
             return
         }
-        importDetail = "Metadaten übernehmen …"
+        importDetail = L10n.text("Applying metadata…")
         pendingImport = nil
         let first = applyScannedFolderContents(
             audioFiles: batch.audioFiles,
@@ -1108,7 +1109,7 @@ public final class ConversionSession: ObservableObject, Identifiable {
         guard canCancelImport else { return }
         _ = preparationCoordinator.cancel()
         importGeneration = UUID()
-        importDetail = "Import abgebrochen"
+        importDetail = L10n.text("Import canceled")
         abandonPendingImport()
     }
 
@@ -1156,7 +1157,7 @@ public final class ConversionSession: ObservableObject, Identifiable {
         let details = failures.map {
             "• \($0.sourceDescription): \($0.message)"
         }.joined(separator: "\n")
-        return "Der Import wurde vollständig verworfen, damit kein Hörbuch mit fehlenden Kapiteln entsteht.\n\n\(details)"
+        return L10n.text("The entire import was discarded to avoid creating an audiobook with missing chapters.\n\n\(details)")
     }
 
     private func invalidateArtworkWork() {
@@ -1197,11 +1198,11 @@ public final class ConversionSession: ObservableObject, Identifiable {
         guard !newFiles.isEmpty else { return nil }
         let canRepresentFolder = audioFiles.isEmpty && sourceFolderForCLI != nil
         let sourceCount = Set(newFiles.map { $0.sourceURL.standardizedFileURL.path }).count
-        let sourceLabel = sourceCount == 1 ? "Audiodatei" : "Audiodateien"
+        let sourceLabel = sourceCount == 1 ? L10n.text("audio file") : L10n.text("audio files")
         if sourceCount == newFiles.count {
-            addLog("Importiere \(sourceCount) \(sourceLabel)...")
+            addLog(L10n.text("Importing \(sourceCount) \(sourceLabel)…"))
         } else {
-            addLog("Importiere \(sourceCount) \(sourceLabel) mit \(newFiles.count) Kapiteln...")
+            addLog(L10n.text("Importing \(sourceCount) \(sourceLabel) with \(newFiles.count) chapters…"))
         }
         let deduplicated = SourceDiscovery.deduplicateAudioFiles(audioFiles + newFiles)
         let existingIDs = Set(audioFiles.map(\.id))
@@ -1222,13 +1223,11 @@ public final class ConversionSession: ObservableObject, Identifiable {
             // Zwei-Namen-Meldung nennte hier zweimal denselben Namen.
             if duplicate.discarded == duplicate.kept {
                 addLog(
-                    "\(duplicate.kept.lastPathComponent) wurde mehrfach übergeben; "
-                    + "importiert wird nur ein Exemplar."
+                    L10n.text("\(duplicate.kept.lastPathComponent) was submitted more than once. Only one copy will be imported.")
                 )
             } else {
                 addLog(
-                    "\(duplicate.discarded.lastPathComponent) und \(duplicate.kept.lastPathComponent) "
-                    + "lesen dieselbe Audiodatei; importiert wird nur \(duplicate.kept.lastPathComponent)."
+                    L10n.text("\(duplicate.discarded.lastPathComponent) and \(duplicate.kept.lastPathComponent) refer to the same audio file. Only \(duplicate.kept.lastPathComponent) will be imported.")
                 )
             }
         }
@@ -1408,7 +1407,7 @@ public final class ConversionSession: ObservableObject, Identifiable {
                 audioFiles: [],
                 imageURLs: [],
                 embeddedArtwork: nil,
-                warnings: ["Ordner konnte nicht vollständig gelesen werden: \(failure)"],
+                warnings: [L10n.text("Couldn’t read the entire folder: \(failure)")],
                 failures: [AudioImportFailure(sourceURL: url, reason: .analysisFailed)]
             )
         }
@@ -1423,8 +1422,7 @@ public final class ConversionSession: ObservableObject, Identifiable {
                 $0.resolved.standardizedFileURL.path == target
             }
             warnings.append(
-                "Mehrere Ordner-Einträge zeigen auf \(discarded.resolved.lastPathComponent); "
-                + "importiert wird nur \(kept?.source.lastPathComponent ?? discarded.source.lastPathComponent)."
+                L10n.text("Multiple folder entries point to \(discarded.resolved.lastPathComponent). Only \(kept?.source.lastPathComponent ?? discarded.source.lastPathComponent) will be imported.")
             )
         }
 

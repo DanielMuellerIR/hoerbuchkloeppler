@@ -69,7 +69,7 @@ struct SplitAudioFilesTests {
                                         chapterTitle: "Ungültig")]
 
         #expect(FFmpegWrapper.convert(session: session, outputURL: output)
-            == .rejected("Die Kapitelzeiten können nicht ausgegeben werden: Quelle.wav"))
+            == .rejected(expectedText("Couldn’t write chapter times for Quelle.wav", de: "Die Kapitelzeiten können nicht ausgegeben werden: Quelle.wav")))
         #expect(!session.isConverting)
         #expect(!FileManager.default.fileExists(atPath: output.path))
     }
@@ -117,8 +117,8 @@ struct SplitAudioFilesTests {
                 return leases
             }
         }
-        #expect(start == .rejected("Projektquellen fehlen oder wurden verändert."))
-        #expect(session.projectSourceIssues.map(\.reason) == ["Verknüpfung wurde verändert"])
+        #expect(start == .rejected(ExpectedProjectText.invalidSources))
+        #expect(session.projectSourceIssues.map(\.reason) == [ExpectedProjectText.linkChanged])
         #expect(!manager.fileExists(atPath: output.path))
         _ = try OutputLeases.acquire(for: [output])
     }
@@ -145,7 +145,7 @@ struct SplitAudioFilesTests {
             try ConversionPlanner.validateConversionPlan(empty)
         } throws: { error in
             (error as? ConversionOutputError)?.errorDescription
-                == "Keine Audiodateien zum Konvertieren vorhanden."
+                == expectedText("There are no audio files to convert.", de: "Keine Audiodateien zum Konvertieren vorhanden.")
         }
 
         let file = file(1)
@@ -160,7 +160,7 @@ struct SplitAudioFilesTests {
             try ConversionPlanner.validateConversionPlan(mixed)
         } throws: { error in
             (error as? ConversionOutputError)?.errorDescription
-                == "Keine Audiodateien zum Konvertieren vorhanden."
+                == expectedText("There are no audio files to convert.", de: "Keine Audiodateien zum Konvertieren vorhanden.")
         }
     }
 }

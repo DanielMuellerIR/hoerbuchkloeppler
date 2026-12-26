@@ -1,0 +1,6 @@
+"Hörbuchklöppler Project" = "Hörbuchklöppler Project";
+"Audio File" = "Audio File";
+"NSDocumentsFolderUsageDescription" = "Hörbuchklöppler reads audio files and projects from your Documents folder and saves audiobooks and projects there.";
+"NSDesktopFolderUsageDescription" = "Hörbuchklöppler reads audio files and projects from your Desktop and saves audiobooks and projects there.";
+"NSRemovableVolumesUsageDescription" = "Hörbuchklöppler reads audio files and projects from external drives and saves audiobooks and projects there.";
+"NSDownloadsFolderUsageDescription" = "Hörbuchklöppler reads audio files and projects from your Downloads folder and saves audiobooks and projects there.";

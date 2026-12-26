@@ -5,13 +5,14 @@ struct ChapterListView: View {
     @ObservedObject var session: ConversionSession
     @ObservedObject var preview: ChapterPreviewPlayer
     @State private var selectedChapters: Set<UUID> = []
-    @State private var renamePrefix = "Kapitel"
+    @State private var renamePrefix = L10n.text("Chapter")
 
     var body: some View {
         if session.audioFiles.isEmpty {
             VStack(spacing: 10) {
                 Image(systemName: "music.note").font(.largeTitle).foregroundStyle(.secondary)
-                Text("Audiodateien oder Ordner hierherziehen")
+                    .accessibilityHidden(true)
+                Text(L10n.text("Drop audio files or folders here"))
                     .font(.headline)
                     .foregroundStyle(.secondary)
             }
@@ -22,7 +23,7 @@ struct ChapterListView: View {
             VStack(spacing: 0) {
                 HStack {
                     Spacer()
-                    Button("Alle löschen") {
+                    Button(L10n.text("Clear All")) {
                         preview.stop()
                         selectedChapters.removeAll()
                         session.removeAllChapters()
@@ -45,29 +46,29 @@ struct ChapterListView: View {
 
     private var editControls: some View {
         HStack {
-            TextField("Titelpräfix", text: $renamePrefix).frame(width: 120)
-            Button("Auswahl nummerieren") { session.renameChapters(ids: selectedChapters, prefix: renamePrefix) }
+            TextField(L10n.text("Title prefix"), text: $renamePrefix).frame(width: 120)
+            Button(L10n.text("Number Selection")) { session.renameChapters(ids: selectedChapters, prefix: renamePrefix) }
                 .disabled(selectedChapters.isEmpty)
             Button("↑") { moveSelection(by: -1) }
-                .accessibilityLabel("Kapitel nach oben")
+                .accessibilityLabel(L10n.text("Move Chapter Up"))
                 .disabled(selectedChapters.count != 1)
             Button("↓") { moveSelection(by: 1) }
-                .accessibilityLabel("Kapitel nach unten")
+                .accessibilityLabel(L10n.text("Move Chapter Down"))
                 .disabled(selectedChapters.count != 1)
-            Button("Teilen") {
+            Button(L10n.text("Split")) {
                 guard let id = preview.playingID, let time = preview.absolutePlaybackTime else { return }
                 preview.stop()
                 session.splitChapter(id: id, at: time)
             }
             .disabled(!preview.canSplit)
-            .help("Kapitel an der aktuellen Abspielposition teilen")
-            Button("Zusammenführen") {
+            .help(L10n.text("Split the chapter at the current playback position"))
+            Button(L10n.text("Merge")) {
                 guard let id = selectedChapters.first else { return }
                 preview.stop()
                 session.mergeChapterWithNext(id: id)
             }
             .disabled(!canMergeSelectedChapter)
-            .help("Mit dem unmittelbar folgenden Zeitabschnitt derselben Quelle zusammenführen")
+            .help(L10n.text("Merge with the next adjacent section of the same source"))
         }
         .padding(.horizontal)
     }
@@ -76,7 +77,7 @@ struct ChapterListView: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
                 Image(systemName: "music.note").foregroundStyle(Color.accentColor).frame(width: 20)
-                TextField("Kapiteltitel", text: Binding(
+                TextField(L10n.text("Chapter title"), text: Binding(
                     get: { session.audioFiles.first(where: { $0.id == file.id })?.chapterTitle ?? file.chapterTitle },
                     set: { session.renameChapter(id: file.id, title: $0) }
                 ))
@@ -86,20 +87,20 @@ struct ChapterListView: View {
                 Text(formatDuration(file.duration))
                     .font(.system(size: 11, design: .monospaced))
                     .foregroundStyle(.secondary)
-                    .help("Kapiteldauer")
+                    .help(L10n.text("Chapter duration"))
                 Button(action: { preview.toggle(file) }) {
                     Image(systemName: preview.playingID == file.id ? "pause.circle.fill" : "play.circle")
                         .foregroundStyle(.green)
                         .frame(width: 20)
                 }
                 .buttonStyle(.plain)
-                .help("Kapitel anhören")
-                .accessibilityLabel(preview.playingID == file.id ? "Wiedergabe anhalten" : "Kapitel anhören")
+                .help(L10n.text("Play chapter"))
+                .accessibilityLabel(preview.playingID == file.id ? L10n.text("Pause playback") : L10n.text("Play chapter"))
                 Button(action: { session.fetchRawMediaInfo(for: file) }) {
                     Image(systemName: "info.circle").foregroundStyle(.blue).frame(width: 20)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Datei-Details")
+                .accessibilityLabel(L10n.text("File Details"))
                 Button {
                     if preview.playingID == file.id { preview.stop() }
                     session.removeChapter(id: file.id)
@@ -107,7 +108,7 @@ struct ChapterListView: View {
                     Image(systemName: "trash").foregroundStyle(.red).frame(width: 20)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Kapitel löschen")
+                .accessibilityLabel(L10n.text("Delete chapter"))
             }
             Text(file.name).font(.system(size: 10)).foregroundStyle(.secondary).padding(.leading, 30)
         }

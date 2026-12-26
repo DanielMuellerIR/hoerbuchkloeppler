@@ -42,10 +42,10 @@ struct ContentView: View {
 
     private func reportTool(_ name: String, result: (url: URL, version: String)?) -> ToolStatus.Availability {
         if let (url, version) = result {
-            session.addLog("\(name) gefunden an \(url.path) (Version: \(version))")
+            session.addLog(L10n.text("Found \(name) at \(url.path) (version \(version))"))
             return .available(version: version)
         }
-        session.addLog("\(name) nicht verfügbar.")
+        session.addLog(L10n.text("\(name) is unavailable."))
         return .unavailable
     }
 
@@ -54,7 +54,7 @@ struct ContentView: View {
         switch toolStatus.exportAvailability {
         case .checking: return
         case .available: flow.selectOutput(session: session, coverDrop: coverDrop, presentation: presentation)
-        case .unavailable(let message): presentation.present(.error(title: "Werkzeuge nicht verfügbar", message: message))
+        case .unavailable(let message): presentation.present(.error(title: L10n.text("Tools Unavailable"), message: message))
         }
     }
 
@@ -69,7 +69,7 @@ struct ContentView: View {
                 VStack {
                     ChapterListView(session: session, preview: preview)
                     ExportFooterView(
-                        busyMessage: flow.activity?.rawValue ?? (coverDrop.isPending ? "Cover wird geladen …" : nil),
+                        busyMessage: flow.activity?.description ?? (coverDrop.isPending ? L10n.text("Loading cover…") : nil),
                         canExport: canExport,
                         canOpenCLI: canHandOffToCLI && session.cliFolderIfRepresentable != nil && kloepplerURL != nil,
                         cliHelp: cliHandoffHelp,
@@ -108,15 +108,15 @@ struct ContentView: View {
         .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
         .frame(minWidth: 850, minHeight: 650)
         .toolbar {
-            Button("Projekt öffnen …") { projectPanel(save: false) }
+            Button(L10n.text("Open Project…")) { projectPanel(save: false) }
                 .keyboardShortcut("o", modifiers: [.command, .shift])
                 .disabled(session.isConverting)
-            Button("Projekt speichern …") { projectPanel(save: true) }
+            Button(L10n.text("Save Project…")) { projectPanel(save: true) }
                 .keyboardShortcut("s", modifiers: .command)
                 .disabled(!canSaveProject)
-            Button("Rückgängig") { undoRouter.undo() }.disabled(!undoRouter.canUndo)
-            Button("Wiederholen") { undoRouter.redo() }.disabled(!undoRouter.canRedo)
-            Button("Dateien oder Ordner hinzufügen …", action: chooseImportSources)
+            Button(L10n.text("Undo")) { undoRouter.undo() }.disabled(!undoRouter.canUndo)
+            Button(L10n.text("Redo")) { undoRouter.redo() }.disabled(!undoRouter.canRedo)
+            Button(L10n.text("Add Files or Folders…"), action: chooseImportSources)
                 .keyboardShortcut("o", modifiers: .command)
                 .disabled(session.isConverting)
         }
@@ -163,9 +163,9 @@ struct ContentView: View {
     private func fileInfoSheet(_ sheet: PresentedWindowSheet) -> some View {
         VStack(spacing: 0) {
             HStack {
-                Text("Datei-Details").font(.headline)
+                Text(L10n.text("File Details")).font(.headline)
                 Spacer()
-                Button("Schließen") { presentation.dismissSheet(sheet.id) }
+                Button(L10n.text("Close")) { presentation.dismissSheet(sheet.id) }
             }
             .padding(.horizontal)
             .frame(height: 40)
@@ -202,7 +202,7 @@ struct ContentView: View {
                     Text("\(session.importCompletedItems) / \(session.importTotalItems): \(session.importDetail)")
                         .lineLimit(1)
                     Spacer()
-                    Button("Import abbrechen", action: session.cancelImport)
+                    Button(L10n.text("Cancel Import"), action: session.cancelImport)
                         .disabled(!session.canCancelImport)
                 }
                 .padding(8)
@@ -212,11 +212,11 @@ struct ContentView: View {
 
     private var modelErrors: [(title: String, message: Binding<String?>)] {
         [
-            ("Import nicht übernommen", $session.importErrorMessage),
-            ("Konvertierung nicht gestartet", $flow.conversionStartError),
-            ("Cover nicht übernommen", $coverDrop.errorMessage),
-            ("Vorschau nicht möglich", $preview.unplayableFile),
-            ("Datei nicht geöffnet", $documentOpen.errorMessage)
+            (L10n.text("Import Discarded"), $session.importErrorMessage),
+            (L10n.text("Conversion Couldn’t Start"), $flow.conversionStartError),
+            (L10n.text("Couldn’t Load Cover"), $coverDrop.errorMessage),
+            (L10n.text("Preview Unavailable"), $preview.unplayableFile),
+            (L10n.text("Couldn’t Open File"), $documentOpen.errorMessage)
         ]
     }
 
@@ -304,8 +304,8 @@ struct ContentView: View {
             guard accepted else { return }
             guard !session.isConverting, !session.isImporting else {
                 presentation.present(.error(
-                    title: "Import nicht gestartet",
-                    message: "Es läuft bereits ein Import oder eine Konvertierung. Bitte danach erneut importieren."
+                    title: L10n.text("Import Couldn’t Start"),
+                    message: L10n.text("An import or conversion is already in progress. Try importing again when it finishes.")
                 ))
                 return
             }
@@ -314,25 +314,25 @@ struct ContentView: View {
     }
 
     private func showCLIError(_ message: String) {
-        presentation.present(.error(title: "CLI-Handoff fehlgeschlagen", message: message))
+        presentation.present(.error(title: L10n.text("Couldn’t Open Command in Terminal"), message: message))
     }
 
     private func projectPanel(save: Bool) {
         if save {
             guard canSaveProject else { return }
             let panel = NSSavePanel()
-            panel.nameFieldStringValue = "Hörbuch.hkproject"
+            panel.nameFieldStringValue = L10n.text("Audiobook.hkproject")
             panel.allowedContentTypes = [DocumentOpenCoordinator.projectType]
             presentation.present(panel) { response in
                 guard response == .OK, let url = panel.url else { return }
                 Task {
                     guard canSaveProject else {
-                        presentation.present(.error(title: "Projekt nicht gespeichert",
-                            message: "Bitte warte, bis Import, Cover-Suche oder Konvertierung abgeschlossen sind."))
+                        presentation.present(.error(title: L10n.text("Couldn’t Save Project"),
+                            message: L10n.text("Wait for the import, cover search, or conversion to finish.")))
                         return
                     }
                     do { try await session.saveProjectAsync(to: url) }
-                    catch { presentation.present(.error(title: "Projekt nicht gespeichert", message: error.localizedDescription)) }
+                    catch { presentation.present(.error(title: L10n.text("Couldn’t Save Project"), message: error.localizedDescription)) }
                 }
             }
         } else {
@@ -352,8 +352,8 @@ struct ContentView: View {
         panel.canChooseFiles = true
         panel.canChooseDirectories = true
         panel.allowsMultipleSelection = true
-        panel.prompt = "Importieren"
-        panel.message = "Audiodateien oder Ordner auswählen"
+        panel.prompt = L10n.text("Import")
+        panel.message = L10n.text("Select Audio Files or Folders")
         presentation.present(panel) { response in
             // Eine bestätigte Auswahl ohne Dateien darf keinen leeren Batch
             // starten: Der entwertete dann die laufende Cover-Suche.
@@ -376,7 +376,7 @@ struct ContentView: View {
         // Über `addLog` allein wäre die Meldung unsichtbar: Das Protokoll zeigt
         // nur das Konvertierungs-Overlay, und das ist beim CLI-Handoff nie offen.
         guard let folderURL = session.cliFolderIfRepresentable else {
-            showCLIError("Die aktuelle Liste stammt nicht vollständig aus einem einzelnen Ordner-Import.")
+            showCLIError(L10n.text("The current list did not come from a single folder import."))
             return
         }
         // Beim Klick erneut auflösen: Der beim Start gemerkte Pfad kann
@@ -384,7 +384,7 @@ struct ContentView: View {
         // Suchkosten problemlos.
         guard let kloepplerURL = Self.resolveKloepplerURL() else {
             self.kloepplerURL = nil
-            showCLIError("Das Programm „kloeppler“ wurde nicht gefunden.")
+            showCLIError(L10n.text("Couldn’t find the “kloeppler” executable."))
             return
         }
         self.kloepplerURL = kloepplerURL
@@ -423,11 +423,11 @@ struct ContentView: View {
             do {
                 try process.run()
             } catch {
-                return "Terminal konnte nicht geöffnet werden: \(error.localizedDescription)"
+                return L10n.text("Couldn’t open Terminal: \(error.localizedDescription)")
             }
             process.waitUntilExit()
             guard process.terminationStatus == 0 else {
-                return "Terminal konnte nicht geöffnet werden (Exit-Code \(process.terminationStatus))."
+                return L10n.text("Couldn’t open Terminal (exit code \(String(process.terminationStatus))).")
             }
             return nil
         }.value
@@ -449,15 +449,15 @@ struct ContentView: View {
     }
 
     private var cliHandoffHelp: String {
-        if session.isConverting { return "Nicht verfügbar, während eine Konvertierung läuft." }
-        if session.isImporting { return "Nicht verfügbar, während ein Import läuft." }
-        if coverDrop.isPending { return "Cover wird geladen …" }
+        if session.isConverting { return L10n.text("Unavailable during conversion.") }
+        if session.isImporting { return L10n.text("Unavailable during import.") }
+        if coverDrop.isPending { return L10n.text("Loading cover…") }
         if session.cliFolderIfRepresentable == nil {
-            return "Nur verfügbar, wenn die aktuelle Liste vollständig aus einem einzelnen Ordner-Import stammt."
+            return L10n.text("Available only when the entire list comes from a single folder import.")
         }
         if kloepplerURL == nil {
-            return "Nicht verfügbar, weil das Programm „kloeppler“ nicht gefunden wurde."
+            return L10n.text("Unavailable because the “kloeppler” executable could not be found.")
         }
-        return "Öffnet das Terminal mit dem vollständigen Befehl für die aktuellen Einstellungen, Metadaten und das Cover."
+        return L10n.text("Open Terminal with the full command for the current settings, metadata, and cover.")
     }
 }

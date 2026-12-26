@@ -104,6 +104,7 @@
 			hasScannedForEncodings = 0;
 			knownRegions = (
 				en,
+				de,
 				Base,
 			);
 			mainGroup = EAB0D0322FA0F9AB0078BA1C;
@@ -276,7 +277,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.4.46;
+				MARKETING_VERSION = 1.4.47;
 				PRODUCT_BUNDLE_IDENTIFIER = danielmueller.Hoerbuchkloeppler;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
@@ -306,7 +307,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.4.46;
+				MARKETING_VERSION = 1.4.47;
 				PRODUCT_BUNDLE_IDENTIFIER = danielmueller.Hoerbuchkloeppler;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;

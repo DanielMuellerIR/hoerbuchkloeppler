@@ -136,11 +136,11 @@ public final class DocumentOpenCoordinator: ObservableObject {
         let context = OpeningContext(generation: ownerGeneration, session: session, beforeOpening: beforeOpening)
         guard owns(context) else { return }
         guard url.isFileURL else {
-            errorMessage = "Es können nur lokale Projekt- und Audiodateien geöffnet werden."
+            errorMessage = L10n.text("Only local projects and audio files can be opened.")
             return
         }
         guard projectToConfirm == nil else {
-            errorMessage = "Bitte zuerst das Öffnen des ausgewählten Projekts bestätigen oder abbrechen."
+            errorMessage = L10n.text("First confirm or cancel opening the selected project.")
             return
         }
         pendingURLs.append(url)
@@ -190,7 +190,7 @@ public final class DocumentOpenCoordinator: ObservableObject {
         let projects = urls.filter { $0.pathExtension.lowercased() == "hkproject" }
         if !projects.isEmpty {
             guard urls.count == 1 else {
-                errorMessage = "Bitte ein Projekt einzeln öffnen. Audiodateien können gemeinsam importiert werden."
+                errorMessage = L10n.text("Open one project at a time. Audio files can be imported together.")
                 return
             }
             if !session.audioFiles.isEmpty || session.bookMetadata != BookMetadata()
@@ -207,7 +207,7 @@ public final class DocumentOpenCoordinator: ObservableObject {
         guard owns(context) else { return }
         classificationTask = nil
         guard readable else {
-            errorMessage = "Die Auswahl enthält keine unterstützte, lesbare Audiodatei."
+            errorMessage = L10n.text("The selection contains no readable audio files in a supported format.")
             return
         }
         guard canOpen(session) else { return }
@@ -226,7 +226,7 @@ public final class DocumentOpenCoordinator: ObservableObject {
 
     private func canOpen(_ session: ConversionSession) -> Bool {
         guard !session.isConverting, !session.isImporting else {
-            errorMessage = "Es läuft bereits ein Import oder eine Konvertierung. Bitte danach erneut öffnen."
+            errorMessage = L10n.text("An import or conversion is already in progress. Try opening the file again when it finishes.")
             return false
         }
         return true

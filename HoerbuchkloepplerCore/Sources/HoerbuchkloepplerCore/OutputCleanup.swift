@@ -33,7 +33,7 @@ enum OutputCleanup {
             createdIdentity = nil
         } else {
             log(
-                "Staging-Eintrag hat keine gültige Besitzer-Markierung und bleibt liegen: \(url.path)"
+                L10n.text("The staging item has no valid ownership marker and was left in place: \(url.path)")
             )
             return false
         }
@@ -47,7 +47,7 @@ enum OutputCleanup {
                 )
         else {
             log(
-                "Staging-Eintrag hat keine gültige Besitzer-Markierung oder gehört nicht mehr zu diesem Lauf und bleibt liegen: \(url.path)"
+                L10n.text("The staging item has no valid ownership marker or no longer belongs to this run. It was left in place: \(url.path)")
             )
             return false
         }
@@ -88,7 +88,7 @@ enum OutputCleanup {
             ownership.matches(current, at: url)
         else {
             log(
-                "Geschütztes Staging wurde ausgetauscht und bleibt als Recovery-Rest liegen: \(directory.path)"
+                L10n.text("The protected staging directory was replaced and left in place for recovery: \(directory.path)")
             )
             return false
         }
@@ -236,7 +236,7 @@ enum OutputCleanup {
                     expectedOwnerPID: owner
                 )
             else {
-                log("Unmarkierter Staging-Eintrag bleibt liegen: \(url.path)")
+                log(L10n.text("Unmarked staging item left in place: \(url.path)"))
                 continue
             }
             // `contentsOfDirectory` liefert auch Ordner. Nie rekursiv löschen;
@@ -245,7 +245,7 @@ enum OutputCleanup {
                 (try? url.resourceValues(forKeys: [.isRegularFileKey]))?
                     .isRegularFile == true
             else {
-                log("Staging-Eintrag ist keine reguläre Datei und bleibt liegen: \(url.path)")
+                log(L10n.text("The staging item is not a regular file and was left in place: \(url.path)"))
                 continue
             }
             // Die Entfernung prüft Besitzer und Dateityp nach der Auswahl erneut.
@@ -296,7 +296,7 @@ enum OutputCleanup {
                     )
                 else {
                     log(
-                        "Cleanup-Rest enthält keinen eindeutig eigenen Eintrag und bleibt liegen: \(url.path)"
+                        L10n.text("Couldn’t verify ownership of the remaining cleanup item. It was left in place: \(url.path)")
                     )
                     return nil
                 }
@@ -310,7 +310,7 @@ enum OutputCleanup {
                 contents: .recordedOutput(entryRecord)
             )
             if FileSystemEntry.snapshot(of: url) != .missing {
-                log("Verwaister Cleanup-Rest konnte nicht entfernt werden: \(url.path)")
+                log(L10n.text("Couldn’t remove an orphaned cleanup item: \(url.path)"))
             }
         }
     }
@@ -330,7 +330,7 @@ enum OutputCleanup {
             expectedIdentity.matchesDisplacedEntry(current)
         else {
             if FileSystemEntry.snapshot(of: url) == .missing { return true }
-            log("Verdrängte Ausgabe wurde ausgetauscht und bleibt liegen: \(url.path)")
+            log(L10n.text("The displaced output was replaced and left in place: \(url.path)"))
             return false
         }
         return quarantineAndRemoveRegularFile(
@@ -366,7 +366,7 @@ enum OutputCleanup {
             try OwnedTemporaryDirectory.create(cleanupDirectory, ownerPID: ownerPID)
         } catch {
             log(
-                "Cleanup-Verzeichnis konnte nicht angelegt werden: \(cleanupDirectory.path) (\(error.localizedDescription))"
+                L10n.text("Couldn’t create the cleanup directory: \(cleanupDirectory.path) (\(error.localizedDescription))")
             )
             return false
         }
@@ -395,7 +395,7 @@ enum OutputCleanup {
                 contents: .recordedOutput(entryRecord)
             )
             log(
-                "Cleanup-Identität konnte nicht gesichert werden: \(cleanupDirectory.path) (\(error.localizedDescription))"
+                L10n.text("Couldn’t save the cleanup identity: \(cleanupDirectory.path) (\(error.localizedDescription))")
             )
             return false
         }
@@ -417,7 +417,7 @@ enum OutputCleanup {
             )
             if number == ENOENT { return true }
             log(
-                "Datei konnte nicht quarantänisiert werden: \(url.path) (\(String(cString: strerror(number))))"
+                L10n.text("Couldn’t quarantine the file: \(url.path) (\(String(cString: strerror(number))))")
             )
             return false
         }
@@ -445,7 +445,7 @@ enum OutputCleanup {
                     expectedOwnerPID: ownerPID,
                     contents: .recordedOutput(entryRecord)
                 )
-                log("Ausgetauschte Datei bleibt liegen: \(url.path)")
+                log(L10n.text("Replaced file left in place: \(url.path)"))
                 return false
             }
             if let recoveryURL = preserveRecoveryEntry(
@@ -462,7 +462,7 @@ enum OutputCleanup {
                     contents: .recordedOutput(entryRecord)
                 )
                 log(
-                    "Ausgetauschte Datei wurde unter einem Recovery-Namen gesichert: \(recoveryURL.path)"
+                    L10n.text("Replaced file saved under a recovery name: \(recoveryURL.path)")
                 )
                 return false
             }
@@ -494,7 +494,7 @@ enum OutputCleanup {
                 recoveryDirectoryCreated
                 ? recoveryDirectory.path : cleanupDirectory.path
             log(
-                "Ausgetauschte Datei bleibt in einem Recovery-Cleanup-Verzeichnis erhalten: \(remainingPath)"
+                L10n.text("Replaced file preserved in a recovery directory: \(remainingPath)")
             )
             return false
         }
@@ -506,7 +506,7 @@ enum OutputCleanup {
             contents: .recordedOutput(entryRecord)
         )
         if FileSystemEntry.snapshot(of: cleanupDirectory) != .missing {
-            log("Cleanup-Rest bleibt bis zum nächsten Lauf liegen: \(cleanupDirectory.path)")
+            log(L10n.text("Cleanup item left in place until the next run: \(cleanupDirectory.path)"))
         }
         // Der geprüfte Eintrag liegt nicht mehr unter seinem produktiven
         // Namen. Ein seltener Cleanup-Rest ist deshalb kein Commit-Fehler.

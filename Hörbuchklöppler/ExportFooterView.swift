@@ -1,3 +1,4 @@
+import HoerbuchkloepplerCore
 import SwiftUI
 
 struct ExportFooterView: View {
@@ -15,12 +16,12 @@ struct ExportFooterView: View {
             if let busyMessage {
                 HStack(spacing: 12) {
                     ProgressView(busyMessage).controlSize(.small)
-                    Button("Abbrechen", action: cancelWork)
+                    Button(L10n.text("Cancel"), action: cancelWork)
                 }
                 .frame(height: 47)
             } else {
                 Button(action: export) {
-                    Text("Hörbuch erzeugen").frame(width: 200, height: 35)
+                    Text(L10n.text("Create Audiobook")).frame(width: 200, height: 35)
                 }
                 .keyboardShortcut("r", modifiers: .command)
                 .buttonStyle(.borderedProminent)

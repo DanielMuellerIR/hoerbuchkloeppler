@@ -1,3 +1,5 @@
+import HoerbuchkloepplerCore
+
 public struct ToolStatus {
     public enum Availability: Equatable {
         case checking
@@ -6,9 +8,9 @@ public struct ToolStatus {
 
         public var text: String {
             switch self {
-            case .checking: "Prüfe …"
+            case .checking: L10n.text("Checking…")
             case .available(let version): "OK (\(version))"
-            case .unavailable: "Nicht verfügbar"
+            case .unavailable: L10n.text("Unavailable")
             }
         }
     }
@@ -32,12 +34,12 @@ public struct ToolStatus {
         let tools = [("FFmpeg", ffmpeg), ("MediaInfo", mediaInfo)]
         let unavailable = tools.filter { $0.1 == .unavailable }.map { $0.0 }
         guard !unavailable.isEmpty else { return .available }
-        return .unavailable(message: """
-            Für den Export muss die App FFmpeg und MediaInfo starten können. Nicht verfügbar: \(unavailable.joined(separator: ", ")).
+        return .unavailable(message: L10n.text("""
+            To export, the app needs to run both FFmpeg and MediaInfo. Unavailable: \(unavailable.joined(separator: ", ")).
 
-            Hörbuchklöppler bringt beide Programme mit. Installieren Sie die App erneut, wenn die mitgelieferten Programme fehlen oder nicht starten.
+            Hörbuchklöppler includes both tools. Reinstall the app if either is missing or fails to start.
 
-            Falls die mitgelieferten Programme fehlen, kann die App sie auch aus einer Homebrew-Installation verwenden.
-            """)
+            If the bundled tools are missing, the app can also use Homebrew installations.
+            """))
     }
 }

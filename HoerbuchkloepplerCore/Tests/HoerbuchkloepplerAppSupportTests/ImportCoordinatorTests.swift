@@ -183,7 +183,11 @@ extension AppSupportTests {
         guard case .unavailable(let message) = unavailable.exportAvailability else {
             throw FixtureFailure("Abgeschlossene Prüfung ohne MediaInfo muss den Export blockieren")
         }
-        try #require(message.contains("Nicht verfügbar: MediaInfo.") && message.contains("bringt beide Programme mit"))
+        if L10n.language == .german {
+            try #require(message.contains("Nicht verfügbar: MediaInfo.") && message.contains("bringt beide Programme mit"))
+        } else {
+            try #require(message.contains("Unavailable: MediaInfo.") && message.contains("includes both tools"))
+        }
         print("PASS: laufende Werkzeugprüfung bleibt ohne Fehler, erst das abgeschlossene Ergebnis gibt den Export frei oder meldet fehlende Verfügbarkeit")
     }
 
@@ -201,9 +205,10 @@ extension AppSupportTests {
         let coordinator = CoverDropCoordinator()
         try #require(session.selectCover(url: original))
 
+        let timeoutMessage = L10n.language == .german ? "nicht rechtzeitig" : "took too long"
         let hanging = ProviderGate()
         coordinator.load(hanging.provider(), session: session, timeout: .milliseconds(100))
-        try await waitForImportState { coordinator.errorMessage?.contains("nicht rechtzeitig") == true && hanging.cancellationCount > 0 }
+        try await waitForImportState { coordinator.errorMessage?.contains(timeoutMessage) == true && hanging.cancellationCount > 0 }
         hanging.release(new)
         try await Task.sleep(for: .milliseconds(50))
         try #require(session.coverPath == original.path)
@@ -287,7 +292,7 @@ extension AppSupportTests {
         try #require(session.selectCover(url: original))
         timedDrop.load(NSItemProvider(object: new as NSURL), session: session, timeout: .milliseconds(500))
         try await waitForImportState { slowPreparation.started.wait(timeout: .now()) == .success }
-        try await waitForImportState { timedDrop.errorMessage?.contains("nicht rechtzeitig") == true }
+        try await waitForImportState { timedDrop.errorMessage?.contains(timeoutMessage) == true }
         slowPreparation.release.signal()
         try await waitForImportState { slowPreparation.finished.wait(timeout: .now()) == .success }
         try await Task.sleep(for: .milliseconds(50))

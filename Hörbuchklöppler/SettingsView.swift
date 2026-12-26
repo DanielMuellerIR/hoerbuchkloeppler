@@ -28,19 +28,19 @@ struct SettingsView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Text("Audio Kodierung").font(.headline).padding()
+            Text(L10n.text("Audio Encoding")).font(.headline).padding()
             Form {
-                Section(header: Text("Qualitätsprofil")) {
-                    Menu("Profil anwenden") {
+                Section(header: Text(L10n.text("Quality Profile"))) {
+                    Menu(L10n.text("Apply Profile")) {
                         ForEach(AudioQualityProfile.allCases) { profile in
                             Button(profile.title) { session.settings = profile.applying(to: session.settings) }
                         }
                     }
-                    Text("Profile setzen Kanäle, Bitrate und Abtastrate. Alle Werte bleiben danach einzeln änderbar.")
+                    Text(L10n.text("Profiles set the channels, bitrate, and sample rate. You can still change each setting individually."))
                         .font(.caption)
                 }
-                Section(header: Text("Kanal & Qualität").foregroundColor(.secondary)) {
-                    Picker("Modus", selection: $session.settings.isMono) {
+                Section(header: Text(L10n.text("Channels & Quality")).foregroundColor(.secondary)) {
+                    Picker(L10n.text("Mode"), selection: $session.settings.isMono) {
                         Text("Mono").tag(true); Text("Stereo").tag(false)
                     }.pickerStyle(.segmented)
 
@@ -48,35 +48,35 @@ struct SettingsView: View {
                         ForEach(visibleBitrates, id: \.self) { Text($0).tag($0) }
                     }
 
-                    Picker("Abtastrate", selection: $session.settings.sampleRate) {
+                    Picker(L10n.text("Sample Rate"), selection: $session.settings.sampleRate) {
                         ForEach(visibleSampleRates, id: \.self) { Text("\($0) Hz").tag($0) }
                     }
                 }
 
-                Section(header: Text("Performance & Optimierung").foregroundColor(.secondary)) {
-                    Picker("Quellanalysen beim Import", selection: $session.settings.importWorkerLimit) {
+                Section(header: Text(L10n.text("Performance & Optimization")).foregroundColor(.secondary)) {
+                    Picker(L10n.text("Concurrent file analyses"), selection: $session.settings.importWorkerLimit) {
                         ForEach(1...8, id: \.self) { Text(String($0)).tag($0) }
                     }
-                    Picker("Maximale Prozesse", selection: $session.settings.workerLimit) {
-                        Text("Automatisch (höchstens 4)").tag(Int?.none)
+                    Picker(L10n.text("Maximum processes"), selection: $session.settings.workerLimit) {
+                        Text(L10n.text("Automatic (up to 4)")).tag(Int?.none)
                         ForEach(1...32, id: \.self) { Text(String($0)).tag(Int?.some($0)) }
                     }
-                    Toggle("Paralleles Kodieren und Stream Copy", isOn: $session.settings.useParallelEncoding)
+                    Toggle(L10n.text("Parallel encoding and stream copy"), isOn: $session.settings.useParallelEncoding)
                     Text(session.settings.useParallelEncoding
-                         ? "Eine ganze Datei wird direkt kodiert. Sonst werden Kapitel parallel kodiert und verbunden. AAC-Padding kann Übergänge verschieben."
-                         : "Eine ganze Datei wird direkt kodiert. Sonst werden Abschnitte als WAV vorbereitet und durchgehend kodiert. Das braucht mehr Speicher.")
+                         ? L10n.text("A single complete file is encoded directly. Otherwise, chapters are encoded in parallel and joined. AAC padding can shift chapter boundaries.")
+                         : L10n.text("A single complete file is encoded directly. Otherwise, sections are prepared as WAV files and encoded in one pass. This uses more disk space."))
                         .font(.caption)
                 }
 
-                Section(header: Text("Lautheit pro Buch")) {
-                    Toggle("Lautheit analysieren", isOn: $session.settings.analyzeLoudness)
-                    Toggle("Auf −18 LUFS angleichen", isOn: $session.settings.normalizeLoudness)
-                    Text("Die Messung liest das ganze Buch einmal zusätzlich. Bei der Direktkodierung entfallen temporäre WAV-Dateien. Die Angleichung erhält die Dynamik aller Kapitel und Teile. Die Grenze von −1 dBTP kann das Ziel verhindern.")
+                Section(header: Text(L10n.text("Audiobook Loudness"))) {
+                    Toggle(L10n.text("Analyze loudness"), isOn: $session.settings.analyzeLoudness)
+                    Toggle(L10n.text("Normalize to −18 LUFS"), isOn: $session.settings.normalizeLoudness)
+                    Text(L10n.text("Measurement reads the entire book once more. Direct encoding skips temporary WAV files. Normalization preserves dynamics across chapters and parts. The −1 dBTP peak limit may prevent reaching the target."))
                         .font(.caption)
                 }
 
-                Section(header: Text("Maximale Dauer").foregroundColor(.secondary)) {
-                    Toggle("Unlimitiert", isOn: Binding(
+                Section(header: Text(L10n.text("Maximum Duration")).foregroundColor(.secondary)) {
+                    Toggle(L10n.text("Unlimited"), isOn: Binding(
                         get: { self.isUnlimited },
                         set: { newValue in
                             self.isUnlimited = newValue
@@ -85,7 +85,7 @@ struct SettingsView: View {
                     ))
                     if !isUnlimited {
                         HStack {
-                            Text("Max. Länge: \(maxHours) Std.")
+                            Text(L10n.text("Max. length: \(maxHours) h"))
                                 .frame(width: 120, alignment: .leading)
                             Slider(value: Binding(
                                 get: { Double(maxHours) },
@@ -99,7 +99,7 @@ struct SettingsView: View {
                 }
             }.formStyle(.grouped).padding()
 
-            Button("Fertig") {
+            Button(L10n.text("Done")) {
                 do {
                     try SettingsManager.shared.saveSettings(session.settings)
                     isPresented = false
@@ -111,9 +111,9 @@ struct SettingsView: View {
         }
         .frame(width: 450)
         .errorAlert(
-            "Einstellungen konnten nicht gespeichert werden",
+            L10n.text("Couldn’t Save Settings"),
             message: $saveError,
-            fallback: "Unbekannter Fehler"
+            fallback: L10n.text("Unknown error")
         )
         .onAppear {
             // Local state sync

@@ -20,43 +20,43 @@ enum ConversionOutputError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .noInputFiles:
-            return "Keine Audiodateien zum Konvertieren vorhanden."
+            return L10n.text("There are no audio files to convert.")
         case .destinationChanged(let url):
-            return "Die Zieldatei wurde seit der Bestätigung verändert: \(url.path)"
+            return L10n.text("The output file has changed since confirmation: \(url.path)")
         case .destinationInaccessible(let url, let number):
             return
-                "Die Zieldatei kann nicht sicher geprüft werden: \(url.path) (\(Self.reason(number)))"
+                L10n.text("The output file cannot be checked safely: \(url.path) (\(Self.reason(number)))")
         case .destinationDirectoryChanged(let url):
-            return "Der Ausgabeordner wurde seit der Planung ersetzt: \(url.path)"
+            return L10n.text("The output folder has been replaced since planning: \(url.path)")
         case .destinationDirectoryInaccessible(let url, let number):
             return
-                "Der Ausgabeordner kann nicht sicher geprüft werden: \(url.path) (\(Self.reason(number)))"
+                L10n.text("The output folder cannot be checked safely: \(url.path) (\(Self.reason(number)))")
         case .destinationIsDirectory(let url):
-            return "Der Zielpfad ist ein Ordner und wird nicht ersetzt: \(url.path)"
+            return L10n.text("The destination is a folder and will not be replaced: \(url.path)")
         case .destinationAliasesInput(let output, let input):
-            return "Die Ausgabe verweist auf eine Eingabedatei: \(output.path) → \(input.path)"
+            return L10n.text("The output points to an input file: \(output.path) → \(input.path)")
         case .destinationBusy(let url):
-            return "Ein anderer Hörbuchklöppler-Lauf verwendet bereits dieses Ziel: \(url.path)"
+            return L10n.text("Another instance of Hörbuchklöppler is already using this destination: \(url.path)")
         case .lockFailed(let url, let number):
             return
-                "Das Ziel konnte nicht exklusiv reserviert werden: \(url.path) (\(Self.reason(number)))"
+                L10n.text("Couldn’t reserve exclusive access to the destination: \(url.path) (\(Self.reason(number)))")
         case .restoreFailed(let url, let recoveryURL, let number):
             let recovery =
                 recoveryURL.map {
-                    " Der verdrängte Eintrag bleibt zur manuellen Wiederherstellung unter \($0.path) erhalten."
+                    L10n.text(" The displaced item is available for manual recovery at \($0.path).")
                 } ?? ""
             return
-                "Die zwischenzeitlich geänderte Zieldatei konnte nicht zurückgetauscht werden: \(url.path) (\(Self.reason(number))).\(recovery)"
+                L10n.text("Couldn’t restore the output file after it changed: \(url.path) (\(Self.reason(number))).\(recovery)")
         case .stagingChanged(let url):
             return
-                "Die temporäre Ausgabedatei wurde während der Übernahme ausgetauscht und bleibt unangetastet: \(url.path)"
+                L10n.text("The temporary output file was replaced during the final move and has been left untouched: \(url.path)")
         case .sourceChanged(let url):
-            return "Eine Eingabedatei wurde seit der Planung verändert: \(url.path)"
+            return L10n.text("An input file has changed since planning: \(url.path)")
         case .sourceInaccessible(let url, let number):
             return
-                "Eine Eingabedatei kann nicht sicher gelesen werden: \(url.path) (\(Self.reason(number)))"
+                L10n.text("An input file cannot be read safely: \(url.path) (\(Self.reason(number)))")
         case .invalidChapterTime(let url):
-            return "Die Kapitelzeiten können nicht ausgegeben werden: \(url.lastPathComponent)"
+            return L10n.text("Couldn’t write chapter times for \(url.lastPathComponent)")
         }
     }
 

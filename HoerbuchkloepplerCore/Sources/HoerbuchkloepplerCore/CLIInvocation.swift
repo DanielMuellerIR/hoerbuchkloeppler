@@ -13,7 +13,7 @@ public struct CLIInvocation: Sendable {
         settings: AudioSettings,
         title: String,
         author: String,
-        genre: String = "Hörbuch",
+        genre: String = L10n.text("Audiobook"),
         coverPath: String? = nil,
         suppressCover: Bool = false,
         narrator: String = "", series: String = "", volumeNumber: String = "", language: String = ""
