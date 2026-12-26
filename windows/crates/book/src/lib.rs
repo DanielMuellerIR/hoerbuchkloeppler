@@ -147,6 +147,9 @@ impl<'de> Deserialize<'de> for Settings {
     }
 }
 
+/// Von FFmpegs AAC-Encoder unterstützte Abtastraten bis 48 kHz.
+pub const AAC_RATES: &[u32] = &[8000, 11025, 12000, 16000, 22050, 24000, 32000, 44100, 48000];
+
 impl Settings {
     pub fn bits_per_second(&self) -> Option<u32> {
         let digits = self.bitrate.strip_suffix('k').unwrap_or(&self.bitrate);
@@ -170,7 +173,7 @@ impl Settings {
         {
             settings.bitrate = defaults.bitrate;
         }
-        if !(8_000..=48_000).contains(&settings.sample_rate) {
+        if !AAC_RATES.contains(&settings.sample_rate) {
             settings.sample_rate = defaults.sample_rate;
         }
         settings.max_duration_hours = self

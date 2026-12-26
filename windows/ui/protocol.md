@@ -1,6 +1,6 @@
 # Schnittstelle der Windows-Oberfläche
 
-Die Oberfläche registriert zuerst `window.__TAURI__.webviewWindow.getCurrentWebviewWindow().listen("state", …)` und ruft dann `window.__TAURI__.core.invoke("dispatch", {request: {action: "getState"}})` auf. Die Antwort jeder Aktion ist ein vollständiger Zustand (oder null, wenn der Host anschließend ein Ereignis sendet). Das Ereignis `state` wird nur an das jeweilige WebView-Fenster gesendet. Es enthält den vollständigen Zustand oder bei `partial: true` die Revision und nur die geänderte Wiedergabe bzw. Konvertierung. Empfohlen ist eine monoton steigende `revision`, damit verspätete Zustände keine neueren überschreiben. Fehler der Aktion werden als abgelehntes Promise mit lesbarem Text gemeldet.
+Die Oberfläche registriert zuerst `window.__TAURI__.webviewWindow.getCurrentWebviewWindow().listen("state", …)` und ruft dann `window.__TAURI__.core.invoke("dispatch", {request: {action: "getState"}})` auf. Die Antwort jeder Aktion ist ein vollständiger Zustand (oder null, wenn der Host anschließend ein Ereignis sendet). Das Ereignis `state` wird nur an das jeweilige WebView-Fenster gesendet. Es enthält den vollständigen Zustand oder bei `partial: true` die Revision und nur die geänderte Wiedergabe bzw. Konvertierung. Die monoton steigende `revision` ordnet Vollzustände, Wiedergabe und Konvertierung. Ein verspäteter Vollzustand übernimmt neuere Teilwerte, falls diese bereits angekommen sind. Fehler der Aktion werden als abgelehntes Promise mit lesbarem Text gemeldet.
 
 ## Zustand
 
@@ -16,6 +16,7 @@ Die Oberfläche registriert zuerst `window.__TAURI__.webviewWindow.getCurrentWeb
 - `fileInfo: {id,text,loading}|null`.
 - `outputPreview: {chapterCount,duration,outputPaths,tempBytes,targetBytes,tempVolume,targetVolume,availableTempBytes,availableTargetBytes,sharesVolume}|null`.
 - `conversion: {active, phase, progress, logs: [{text,level}], outputs: string[], succeeded: boolean|null, segments: [{index,name,progress}]}|null`. Fortschritt 0…1, null ist unbestimmt. Das Protokoll bleibt bis zum Schließen sichtbar.
+- Optional `updatesSupported: boolean`. `false` blendet die Update-Suche und ihre Einstellungen aus.
 - `update: {status,version,notes,bytes,progress,message}|null`. Statuswerte: `checking`, `available`, `current`, `unconfigured`, `downloading`, `ready`, `error`. Fortschritt 0…1.
 - `alert: {title,message,confirmLabel}|null`. Ist `confirmLabel` vorhanden, zeigt der Dialog zusätzlich eine Bestätigung an.
 
@@ -28,6 +29,7 @@ Fehlende optionale Werte werden neutral dargestellt. Kapitel-Auswahl, Titelpräf
 | newWindow | | Eigenes Fenster mit unabhängiger Sitzung öffnen |
 | markDirty | | Ungespeicherte Eingabe vor dem Fokuswechsel vormerken |
 | getState | | Initialer Zustand |
+| confirmClose | | Schließanforderung nach dem Speichern der ausstehenden Feldeingaben an den Host zurückgeben |
 | openProject | optional path | Projekt öffnen, ohne Pfad per Dialog |
 | saveProject | | Projekt speichern, ggf. nativer Dialog |
 | saveProjectAs | | Projekt unter anderem Namen speichern |
@@ -61,4 +63,4 @@ Fehlende optionale Werte werden neutral dargestellt. Kapitel-Auswahl, Titelpräf
 | dismissUpdate, skipUpdate, installUpdate, restartForUpdate | | Entscheidungen zum Update |
 | dismissAlert | confirmed: boolean | Host-Dialog abschließen |
 
-Tauri muss das Ereignis-Abonnement erlauben. Die UI liest native Drop-Ereignisse mit `window.__TAURI__.webview.getCurrentWebview().onDragDropEvent(…)`. Die Koordinaten zum Treffer-Test werden durch `devicePixelRatio` geteilt. Die Drop-Kategorien ordnet die UI dem Coverbereich bzw. der Hauptfläche zu.
+Tauri muss die Ereignis-Abonnements erlauben. Bei `request-close` beendet die UI die aktive Feldeingabe und reiht `confirmClose` nach den ausstehenden Schreibaktionen ein. Der Host prüft anschließend, ob er das Fenster schließen oder nachfragen soll. Die UI liest native Drop-Ereignisse mit `window.__TAURI__.webview.getCurrentWebview().onDragDropEvent(…)`. Die Koordinaten zum Treffer-Test werden durch `devicePixelRatio` geteilt. Die Drop-Kategorien ordnet die UI dem Coverbereich bzw. der Hauptfläche zu.

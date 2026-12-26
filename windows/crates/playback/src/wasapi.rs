@@ -1,14 +1,13 @@
+use crate::decoder::Decoder;
 use crate::pcm::{self, Timeline, CHANNELS, FRAME_BYTES, RATE, SAMPLE_BYTES};
-use std::io::{self, Read};
-use std::os::windows::io::AsRawHandle;
-use std::os::windows::process::CommandExt;
 use std::path::Path;
-use std::process::{Child, ChildStderr, ChildStdout, Command, Stdio};
+use std::process::Command;
+#[cfg(test)]
+use std::process::Stdio;
 use std::sync::{mpsc, Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 use windows::core::HRESULT;
-use windows::Win32::Foundation::{ERROR_BROKEN_PIPE, ERROR_NO_DATA, HANDLE};
 use windows::Win32::Media::Audio::{
     eMultimedia, eRender, IAudioClient, IAudioClock, IAudioRenderClient, IMMDeviceEnumerator,
     MMDeviceEnumerator, AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM,
@@ -17,11 +16,9 @@ use windows::Win32::Media::Audio::{
 use windows::Win32::System::Com::{
     CoCreateInstance, CoInitializeEx, CoUninitialize, CLSCTX_ALL, COINIT_MULTITHREADED,
 };
-use windows::Win32::System::Pipes::PeekNamedPipe;
 
 const POLL: Duration = Duration::from_millis(4);
 const STALL: Duration = Duration::from_secs(8);
-const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 type Position = Result<Option<f64>, String>;
 
@@ -301,133 +298,6 @@ impl Drop for AudioDevice {
 
 fn audio_error(error: windows::core::Error) -> String {
     format!("Wiedergabe am Audiogerät fehlgeschlagen: {error}")
-}
-
-struct Decoder {
-    child: Child,
-    stdout: Option<ChildStdout>,
-    stderr: Option<ChildStderr>,
-    pending: Vec<u8>,
-    diagnostics: Vec<u8>,
-}
-
-impl Decoder {
-    fn start(mut command: Command) -> Result<Self, String> {
-        let mut child = command
-            .creation_flags(CREATE_NO_WINDOW)
-            .stdin(Stdio::null())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .map_err(|error| format!("FFmpeg für Wiedergabe konnte nicht starten: {error}"))?;
-        let stdout = child.stdout.take();
-        let stderr = child.stderr.take();
-        Ok(Self {
-            child,
-            stdout,
-            stderr,
-            pending: Vec::new(),
-            diagnostics: Vec::new(),
-        })
-    }
-
-    fn read_audio(&mut self, maximum: usize) -> Result<(), String> {
-        let mut buffer = [0; 16 * 1024];
-        let count = buffer.len().min(maximum.saturating_sub(self.pending.len()));
-        if count > 0 {
-            if let Some(size) = read_available(&mut self.stdout, &mut buffer[..count])? {
-                self.pending.extend_from_slice(&buffer[..size]);
-            }
-        }
-        Ok(())
-    }
-
-    fn read_diagnostics(&mut self) -> Result<(), String> {
-        let mut buffer = [0; 8 * 1024];
-        if let Some(count) = read_available(&mut self.stderr, &mut buffer)? {
-            let remaining = buffer.len().saturating_sub(self.diagnostics.len());
-            self.diagnostics
-                .extend_from_slice(&buffer[..count.min(remaining)]);
-        }
-        Ok(())
-    }
-
-    fn finished(&mut self) -> Result<bool, String> {
-        if self.stdout.is_some() {
-            return Ok(false);
-        }
-        let status = self.child.try_wait().map_err(|error| error.to_string())?;
-        match status {
-            Some(status) if status.success() => Ok(true),
-            Some(status) => {
-                self.read_diagnostics()?;
-                let detail = String::from_utf8_lossy(&self.diagnostics);
-                Err(format!(
-                    "FFmpeg-Wiedergabe fehlgeschlagen ({status}): {}",
-                    detail.trim()
-                ))
-            }
-            None => Ok(false),
-        }
-    }
-}
-
-impl Drop for Decoder {
-    fn drop(&mut self) {
-        // FFmpeg arbeitet direkt in diesem Kindprozess. Beim Stopp darf weder
-        // eine volle Pipe noch eine gerade blockierte Quellenlesung warten.
-        let _ = self.child.kill();
-        let _ = self.child.wait();
-    }
-}
-
-fn read_available<T: Read + AsRawHandle>(
-    pipe: &mut Option<T>,
-    buffer: &mut [u8],
-) -> Result<Option<usize>, String> {
-    let Some(reader) = pipe.as_mut() else {
-        return Ok(None);
-    };
-    let mut available = 0;
-    // Die Pipe hat genau einen Leser. Ein Read mit höchstens der gemeldeten
-    // Bytezahl blockiert den Wiedergabethread dadurch nicht.
-    let result = unsafe {
-        PeekNamedPipe(
-            HANDLE(reader.as_raw_handle()),
-            None,
-            0,
-            None,
-            Some(&mut available),
-            None,
-        )
-    };
-    match result {
-        Ok(()) if available == 0 => Ok(Some(0)),
-        Ok(()) => {
-            let count = buffer.len().min(available as usize);
-            match reader.read(&mut buffer[..count]) {
-                Ok(0) => {
-                    *pipe = None;
-                    Ok(None)
-                }
-                Ok(size) => Ok(Some(size)),
-                Err(error) if error.kind() == io::ErrorKind::Interrupted => Ok(Some(0)),
-                Err(error) => Err(format!(
-                    "FFmpeg-Ausgabe konnte nicht gelesen werden: {error}"
-                )),
-            }
-        }
-        Err(error)
-            if error.code() == HRESULT::from_win32(ERROR_BROKEN_PIPE.0)
-                || error.code() == HRESULT::from_win32(ERROR_NO_DATA.0) =>
-        {
-            *pipe = None;
-            Ok(None)
-        }
-        Err(error) => Err(format!(
-            "FFmpeg-Ausgabe konnte nicht gelesen werden: {error}"
-        )),
-    }
 }
 
 #[cfg(test)]

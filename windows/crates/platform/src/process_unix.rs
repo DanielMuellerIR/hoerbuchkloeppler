@@ -50,7 +50,11 @@ impl Tree {
             }
             return Err(error);
         }
-        Ok(info.si_pid != 0)
+        #[cfg(target_os = "macos")]
+        let pid = info.si_pid;
+        #[cfg(target_os = "linux")]
+        let pid = unsafe { info.si_pid() };
+        Ok(pid != 0)
     }
 
     pub(super) fn stop(&mut self) {

@@ -5,7 +5,9 @@ export async function previewServer(port = 8080) {
   const ui = new URL("../", import.meta.url);
   const routes = new Map([
     ["/", ["index.html", "text/html"]], ["/style.css", ["style.css", "text/css"]],
-    ...["app", "host", "dom", "dialogs"].map(name => [`/${name}.js`, [`${name}.js`, "text/javascript"]]),
+    ["/caption.css", ["caption.css", "text/css"]],
+    ...["caption", "app", "host", "dom", "dialogs"].map(name => [`/${name}.js`, [`${name}.js`, "text/javascript"]]),
+    ["/app-icon.png", ["app-icon.png", "image/png"]],
     ["/mock.js", ["dev/mock.js", "text/javascript"]],
   ]);
   const server = http.createServer(async (request, response) => {
@@ -13,12 +15,13 @@ export async function previewServer(port = 8080) {
     if (!route) { response.writeHead(404).end(); return; }
     try {
       const [path, type] = route;
-      let content = await readFile(new URL(path, ui), "utf8");
+      let content = await readFile(new URL(path, ui));
       if (path === "index.html") {
-        content = content.replace('<html lang="de">', '<html lang="de" data-preview>')
+        content = content.toString("utf8").replace('<html lang="de">', '<html lang="de" data-preview>')
           .replace('src="app.js"', 'src="mock.js"');
       }
-      response.writeHead(200, {"Content-Type": `${type}; charset=utf-8`}).end(content);
+      const contentType = type.startsWith("text/") ? `${type}; charset=utf-8` : type;
+      response.writeHead(200, {"Content-Type": contentType}).end(content);
     } catch (error) {
       response.writeHead(500).end(error.message);
     }

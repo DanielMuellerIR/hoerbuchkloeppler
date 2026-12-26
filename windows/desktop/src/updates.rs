@@ -6,6 +6,9 @@ use tauri::Manager;
 use tauri::WebviewWindow;
 
 pub fn check(window: &WebviewWindow, host: &Host, session: &Shared, automatic: bool) -> Result<()> {
+    if !hbk_update::runs_from_installation() {
+        return Ok(());
+    }
     let mut prefs = host.prefs.lock().unwrap();
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)

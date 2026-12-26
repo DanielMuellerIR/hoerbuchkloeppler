@@ -1,6 +1,29 @@
-# Linux-Portierbarkeit: geprüfter Stand 2026-10-07
+# Linux-Portierbarkeit
 
-Die vollständige CLI und der gemeinsame Core unterstützen derzeit macOS.
+## Desktop-App und CLI mit Rust
+
+Ab Version 1.4.48 enthält der Workspace unter `windows/` einen experimentellen
+Linux-Pfad für die gemeinsame Desktop-Oberfläche und die CLI. Die Swift-App
+bleibt macOS-spezifisch.
+
+Für einen lokalen Build unter Linux x86_64 werden Rust, die
+Entwicklungspakete für GTK 3 und WebKitGTK 4.1 sowie die Tauri-Abhängigkeiten
+benötigt. Im Verzeichnis `windows/` ausführen:
+
+```bash
+cargo build --release --locked -p hbk-desktop -p hbk-cli
+```
+
+Die Programme `Hoerbuchkloeppler` und `kloeppler` erwarten im benachbarten
+Ordner `tools/` ausführbare Programme oder Links für `ffmpeg`, `ffprobe` und
+`mediainfo`. Für die Wiedergabe wird `/usr/bin/paplay` aus `pulseaudio-utils`
+benötigt. Der Export setzt ein lokales Dateisystem mit Verzeichnissperren und
+`renameat2` für den exklusiven bzw. atomaren Dateitausch voraus. Ein Linux-
+Installer und automatische Updates für Linux sind nicht enthalten.
+
+## Swift-Probe vom 2026-10-07
+
+Der geprüfte Swift-Stand unterstützt macOS.
 Ein unveränderter Core-Build unter Linux scheitert bereits an
 `AudioFile+Extensions.swift: import AVFoundation`. Das Austauschen der
 gebündelten Werkzeuge reicht für einen Linux-Port nicht aus.

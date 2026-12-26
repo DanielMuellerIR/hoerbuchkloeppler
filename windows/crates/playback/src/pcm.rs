@@ -43,12 +43,14 @@ pub fn decoder(tools: &Path, file: &Path, start: f64, duration: f64) -> Result<C
 
 /// Zählt nur eingereichte PCM-Frames. Nach einem Pufferleerlauf startet die
 /// Geräte-Uhr bei null, die Buchposition behält aber ihren bisherigen Wert.
+#[cfg(any(windows, test))]
 #[derive(Default)]
 pub struct Timeline {
     completed_frames: u64,
     submitted_frames: u64,
 }
 
+#[cfg(any(windows, test))]
 impl Timeline {
     pub fn submit(&mut self, frames: u32) {
         self.submitted_frames += u64::from(frames);

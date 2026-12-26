@@ -3,6 +3,9 @@ name = "hbk-playback"
 version = "0.1.0"
 edition = "2021"
 
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = "0.2"
+
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.61", features = [
     "Win32_Media_Audio",

@@ -27,6 +27,17 @@ const paths = {
   play: "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM10 8l6 4-6 4z",
   pause: "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM10 8v8m4-8v8",
   info: "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM12 11v6m0-10v.1",
+  folder: "M2 18V5a1 1 0 0 1 1-1h6l2 3h8a1 1 0 0 1 1 1v2M2 19l3-8h17l-3 9H3z",
+  save: "M4 3h13l4 4v13a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4zM8 3v6h8V3M7 21v-8h10v8M13 5v2",
+  undo: "M9 5 3 11l6 6M4 11h10c5 0 7 3 7 8",
+  redo: "M15 5l6 6-6 6m5-6H10c-5 0-7 3-7 8",
+  plus: "M12 3v18M3 12h18",
+  down: "m5 9 7 7 7-7",
+  right: "m9 5 7 7-7 7",
+  more: "M4 12h.2M12 12h.2M20 12h.2",
+  terminal: "m3 5 7 7-7 7m9-1h9",
+  check: "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M7 12l3.5 3.5 6-7",
+  warning: "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M12 7v6m0 4h.1",
   trash: "M4 6h16M9 6V3h6v3m3 0-1 15H7L6 6m4 4v7m4-7v7",
 };
 
@@ -37,6 +48,7 @@ export function icon(name) {
   svg.setAttribute("aria-hidden", "true");
   const path = document.createElementNS(ns, "path");
   path.setAttribute("d", paths[name]);
+  if (name === "more") path.setAttribute("stroke-width", "3.5");
   svg.append(path);
   return svg;
 }

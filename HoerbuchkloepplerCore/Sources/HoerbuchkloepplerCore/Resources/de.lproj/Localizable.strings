@@ -3,7 +3,9 @@
 "Drop audio files or folders here" = "Audiodateien oder Ordner hierherziehen";
 "Clear All" = "Alle löschen";
 "Title prefix" = "Titelpräfix";
+"Number" = "Nummerieren";
 "Number Selection" = "Auswahl nummerieren";
+"More Chapter Actions" = "Weitere Kapitelaktionen";
 "Move Chapter Up" = "Kapitel nach oben";
 "Move Chapter Down" = "Kapitel nach unten";
 "Split" = "Teilen";
@@ -17,6 +19,8 @@
 "Delete chapter" = "Kapitel löschen";
 
 /* ContentView */
+"1 Chapter" = "1 Kapitel";
+"%lld Chapters" = "%lld Kapitel";
 "File Details" = "Datei-Details";
 "Undo" = "Rückgängig";
 "Redo" = "Wiederholen";
@@ -41,6 +45,8 @@
 "Wait for the import, cover search, or conversion to finish." = "Bitte warte, bis Import, Cover-Suche oder Konvertierung abgeschlossen sind.";
 "Import" = "Importieren";
 "Select Audio Files or Folders" = "Audiodateien oder Ordner auswählen";
+"Select Audio Files" = "Audiodateien auswählen";
+"Select Folders" = "Ordner auswählen";
 "The current list did not come from a single folder import." = "Die aktuelle Liste stammt nicht vollständig aus einem einzelnen Ordner-Import.";
 "Couldn’t find the “kloeppler” executable." = "Das Programm „kloeppler“ wurde nicht gefunden.";
 "Couldn’t open Terminal: %@" = "Terminal konnte nicht geöffnet werden: %@";
@@ -50,6 +56,16 @@
 "Available only when the entire list comes from a single folder import." = "Nur verfügbar, wenn die aktuelle Liste vollständig aus einem einzelnen Ordner-Import stammt.";
 "Unavailable because the “kloeppler” executable could not be found." = "Nicht verfügbar, weil das Programm „kloeppler“ nicht gefunden wurde.";
 "Open Terminal with the full command for the current settings, metadata, and cover." = "Öffnet das Terminal mit dem vollständigen Befehl für die aktuellen Einstellungen, Metadaten und das Cover.";
+
+/* ProjectToolbar */
+"Open" = "Öffnen";
+"Save" = "Speichern";
+"Add" = "Hinzufügen";
+"Audio Files…" = "Audiodateien …";
+"Folders…" = "Ordner …";
+"Import Options" = "Importoptionen";
+"More Actions" = "Weitere Aktionen";
+"New Window" = "Neues Fenster";
 
 /* ConversionOverlayView */
 "Close" = "Schließen";
@@ -92,6 +108,7 @@
 /* SidebarMetadataView */
 "Author" = "Autor";
 "Settings" = "Einstellungen";
+"Cover" = "Cover";
 "Drop cover here" = "Cover hierherziehen";
 "Remove Cover" = "Cover entfernen";
 "Title" = "Titel";
@@ -101,6 +118,8 @@
 "Language" = "Sprache";
 "e.g. en" = "z. B. de";
 "System Check" = "System-Check";
+"System Ready" = "System bereit";
+"%@ unavailable" = "%@ fehlt";
 
 /* SettingsView */
 "Done" = "Fertig";

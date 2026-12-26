@@ -147,12 +147,12 @@ def verify_cli(cli, ffmpeg, ffprobe, work):
 
     empty = work / "Leer"
     empty.mkdir()
-    # Dieselben Syntaxgrenzen wie bei der Swift-CLI in verify_cli_matrix.py.
+    # Neben den gemeinsamen Syntaxgrenzen die Abtastraten des AAC-Encoders prüfen.
     for args in [
         ("--mono", "--stereo"), ("--workers", "0"), ("--max-duration=-1",),
         ("--language", "xx1"), ("--volume-number", "007"), ("--bitrate", "7k"),
         ("--bitrate", "999k"), ("--bitrate", "48"), ("--samplerate", "7999"),
-        ("--samplerate", "48001"), ("--mode", "bogus"), ("--format", "JSON"),
+        ("--samplerate", "40000"), ("--samplerate", "48001"), ("--mode", "bogus"), ("--format", "JSON"),
         ("--max-duration", "-1"), ("--import-workers", "0"), ("--no-cover", "--cover", cover),
         ("--volume-number", "70000"), ("--volume-number", "+5"), ("--volume-number", "0"),
         ("--title", "-Aufzeichnungen"),

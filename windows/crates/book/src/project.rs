@@ -11,6 +11,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use tempfile::NamedTempFile;
 use uuid::Uuid;
 
+mod save_lock;
+
 const PROJECT_LIMIT: usize = 48 * 1024 * 1024;
 const COVER_LIMIT: usize = 32 * 1024 * 1024;
 const TIME_LIMIT: f64 = i64::MAX as f64;
@@ -611,8 +613,6 @@ impl Book {
     }
 
     pub fn save_revision(&self, path: &Path, expected: Option<&str>) -> Result<String, String> {
-        // Zwei Fenster dürfen dieselbe Projektfassung nicht gleichzeitig ersetzen.
-        static SAVE: std::sync::Mutex<()> = std::sync::Mutex::new(());
         self.validate()?;
         let parent = parent(path)?;
         require_native(path).map_err(|error| error.to_string())?;
@@ -698,7 +698,9 @@ impl Book {
             .sync_all()
             .map_err(|error| error.to_string())?;
         let hash = fingerprint(staged.path(), &AtomicBool::new(false))?;
-        let _guard = SAVE.lock().unwrap();
+        // Die Sperre gilt über die Revisionsprüfung und die atomare Übernahme.
+        let _guard = save_lock::acquire(&parent)
+            .map_err(|error| format!("Projektordner konnte nicht gesperrt werden: {error}"))?;
         if Self::revision(&destination)?.as_deref() != expected {
             return Err("Das Projekt wurde seit dem Öffnen geändert. Bitte unter einem anderen Namen speichern.".into());
         }

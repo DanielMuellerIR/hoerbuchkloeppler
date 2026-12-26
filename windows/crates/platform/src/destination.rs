@@ -3,8 +3,8 @@ use std::io;
 use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 
-#[cfg(target_os = "macos")]
-#[path = "destination/macos.rs"]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+#[path = "destination/unix.rs"]
 mod native;
 #[cfg(windows)]
 #[path = "destination/windows.rs"]
@@ -132,13 +132,9 @@ impl Destination {
             .path
             .parent()
             .expect("Ausgabeziel besitzt ein Elternverzeichnis");
-        native::validate_volume(
-            &parents
-                .last()
-                .expect("Elternpfad besitzt eine Wurzel")
-                .handle,
-        )?;
-        let lease = native::lease(&self.path)?;
+        let parent_entry = parents.last().expect("Elternpfad besitzt eine Wurzel");
+        native::validate_volume(&parent_entry.handle)?;
+        let lease = native::lease(&self.path, parent_entry)?;
         native::check_stage_available(&self.path)?;
         self.check_target()?;
         let work = native::work_path(parent, &self.path)?;

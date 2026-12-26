@@ -125,9 +125,12 @@ Get-Content "$root/versions/0.0.2/probe-started.txt"   # 0.0.2
 
 Der Starter wartet höchstens 30 Sekunden auf das Bereitschaftssignal der GUI.
 Ein Ende vor dem Signal gilt als Fehlstart. Nach Rückfall auf die geprüfte
-Vorversion bleibt der fehlgestartete Stand unter `versions/fehlstart-…/`
+Vorversion bleibt der fehlgestartete Stand neben der Installation unter `Hoerbuchkloeppler-fehlstart-…/`
 für die Diagnose erhalten. Ein neuer Versuch kann denselben Versionsnamen
-wieder belegen.
+wieder belegen. Ist der Ordner gesperrt, startet die Vorversion trotzdem
+mit den ursprünglichen Argumenten. Der Starter meldet die fehlgeschlagene
+Verschiebung separat. Vor einem erneuten Versuch die Sperre aufheben und
+den gemeldeten, inaktiven Stand zur Diagnose außerhalb der Installation sichern.
 
 Die Probe meldet den erfolgreichen GUI-Start zusätzlich über eine Markerdatei.
 Diese Datei stammt vom Prüfstand und darf bei der Deinstallation als
@@ -163,4 +166,9 @@ neuen Fassung zur Laufzeitprobe. Die CLI erledigt im normalen Betrieb
 keine Netzwerkabfragen. Einmal installiert, bleibt der Helfer stabil.
 Geänderte Helfer oder öffentliche Schlüssel brauchen einen vollständigen
 Installer. Der vollständige Installer setzt einen freien Installationsordner
-voraus.
+voraus. Ältere Starter legten bei einem Rückfall Diagnoseordner unter
+`versions/fehlstart-…` an. Bleibt der Installationsordner nach der
+Deinstallation belegt, zuerst alle Starter und Prozesse beenden. Den
+verbliebenen Ordner auf eigene Dateien prüfen und als Ganzes unter einem
+freien Namen neben die Installation verschieben. Erst danach das neue
+Setup ausführen. Die gesicherten Dateien bleiben so erhalten.

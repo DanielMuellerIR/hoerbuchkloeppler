@@ -94,6 +94,81 @@ fn serializes_same_name_and_allows_other_books() {
     assert_eq!(fs::read_dir(root.path()).unwrap().count(), 0);
 }
 
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+#[test]
+fn recovers_reservation_after_sigkill() {
+    use std::env;
+    use std::ffi::OsStr;
+    use std::os::unix::ffi::OsStrExt;
+    use std::process::Command;
+    use std::thread;
+    use std::time::{Duration, Instant};
+
+    const CHILD_TARGET: &str = "HBK_TEST_ABORTED_EXPORT_TARGET";
+    if let Some(path) = env::var_os(CHILD_TARGET) {
+        let path = PathBuf::from(path);
+        let stage = Destination::snapshot(&path).unwrap().stage().unwrap();
+        fs::write(stage.path(), b"abgebrochene Ausgabe").unwrap();
+        let signal = path.with_extension("start");
+        fs::write(&signal, stage.path().as_os_str().as_bytes()).unwrap();
+        fs::rename(signal, path.with_extension("bereit")).unwrap();
+        loop {
+            thread::park();
+        }
+    }
+
+    let root = tempfile::tempdir().unwrap();
+    let path = target(&root);
+    let ready = path.with_extension("bereit");
+    let mut child = Command::new(env::current_exe().unwrap())
+        .args(["--exact", "recovers_reservation_after_sigkill"])
+        .env(CHILD_TARGET, &path)
+        .spawn()
+        .unwrap();
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while !ready.exists() && child.try_wait().unwrap().is_none() && Instant::now() < deadline {
+        thread::sleep(Duration::from_millis(10));
+    }
+    let blocked = Destination::snapshot(&path).unwrap().stage().is_err();
+    child.kill().unwrap();
+    assert!(!child.wait().unwrap().success());
+    assert!(ready.exists(), "Das Kind hat keine Reservierung bestätigt");
+    assert!(blocked, "Ein laufender Export hält das Ziel exklusiv");
+
+    let stage = Destination::snapshot(&path).unwrap().stage().unwrap();
+    fs::write(stage.path(), b"neue Ausgabe").unwrap();
+    stage.commit().unwrap();
+    assert_eq!(fs::read(path).unwrap(), b"neue Ausgabe");
+    let abandoned = fs::read(ready).unwrap();
+    assert_eq!(
+        fs::read(OsStr::from_bytes(&abandoned)).unwrap(),
+        b"abgebrochene Ausgabe"
+    );
+}
+
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+#[test]
+fn reserves_and_publishes_full_length_names_independently() {
+    let root = tempfile::tempdir().unwrap();
+    let parent = root.path().canonicalize().unwrap();
+    let first = parent.join(format!("{}.m4b", "a".repeat(241)));
+    let second = parent.join(format!("{}.m4b", "a".repeat(251)));
+    let first = Destination::snapshot(&first).unwrap();
+    let second = Destination::snapshot(&second).unwrap();
+    let first_stage = first.stage().unwrap();
+    let second_stage = second.stage().unwrap();
+    assert!(first.stage().is_err());
+    assert!(second.stage().is_err());
+
+    fs::write(first_stage.path(), b"erstes Buch").unwrap();
+    first_stage.commit().unwrap();
+    fs::write(second_stage.path(), b"zweites Buch").unwrap();
+    second_stage.commit().unwrap();
+    assert_eq!(fs::read(first.path()).unwrap(), b"erstes Buch");
+    assert_eq!(fs::read(second.path()).unwrap(), b"zweites Buch");
+    assert_eq!(fs::read_dir(parent).unwrap().count(), 2);
+}
+
 #[test]
 fn rejects_staging_file_substitution_and_preserves_intruder() {
     let root = tempfile::tempdir().unwrap();
@@ -132,7 +207,7 @@ fn rejects_existing_hard_link() {
     assert_eq!(fs::read(file).unwrap(), b"Original");
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 #[test]
 fn rejects_file_and_parent_symlinks() {
     use std::os::unix::fs::symlink;

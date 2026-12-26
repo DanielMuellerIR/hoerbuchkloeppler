@@ -332,25 +332,28 @@ pub fn launch(root: &Path, program: &str, args: &[OsString]) -> Result<i32, Stri
     let Some(previous) = pointer.previous else {
         return Err(failure);
     };
-    {
+    let warning = {
         let _lock = exclusive(root, Duration::ZERO)?;
         if read_pointer(root)?.active != pointer.active {
             return Err("Der aktive Stand wurde zwischenzeitlich geändert.".into());
         }
         health(&root.join("versions").join(&previous), &previous)?;
-        rollback(root, &pointer.active, &previous)?;
-    }
+        rollback(root, &pointer.active, &previous)?
+    };
     let _guard = RunGuard::shared(root)?;
     let active = read_pointer(root)?.active;
-    exit_code(start_checked(root, &active, program, args)?)
+    let child = start_checked(root, &active, program, args)?;
+    if let Some(message) = warning {
+        if program == GUI {
+            crate::show_error(&message);
+        } else {
+            eprintln!("{message}");
+        }
+    }
+    exit_code(child)
 }
 
-fn rollback(root: &Path, failed: &str, previous: &str) -> Result<(), String> {
-    let versions = root.join("versions");
-    let quarantine = tempfile::Builder::new()
-        .prefix("fehlstart-")
-        .tempdir_in(&versions)
-        .map_err(io_message)?;
+fn rollback(root: &Path, failed: &str, previous: &str) -> Result<Option<String>, String> {
     // Erst den geprüften Stand aktivieren. Auch bei einem Prozessabbruch
     // während der Quarantäne bleibt der Verweis auf eine vorhandene Version gerichtet.
     set_pointer(
@@ -360,11 +363,31 @@ fn rollback(root: &Path, failed: &str, previous: &str) -> Result<(), String> {
             previous: None,
         },
     )?;
-    if let Err(error) = move_version(&versions.join(failed), &quarantine.path().join(failed)) {
-        return Err(format!(
+    // Ein gesperrter Diagnoseordner darf den eigentlichen Start mit den
+    // ursprünglichen Argumenten nach erfolgreicher Umschaltung nicht verhindern.
+    Ok(quarantine_version(root, failed).err().map(|error| {
+        format!(
             "Vorversion ist aktiv. Fehlgestartetes Paket konnte nicht verschoben werden: {error}"
-        ));
+        )
+    }))
+}
+
+fn quarantine_version(root: &Path, failed: &str) -> Result<(), String> {
+    let versions = root.join("versions");
+    if matches!(fs::symlink_metadata(versions.join(failed)), Err(e) if e.kind() == io::ErrorKind::NotFound)
+    {
+        return Ok(());
     }
+    // Diagnose neben der Installation aufbewahren. Sie darf weder bei
+    // der Deinstallation verloren gehen noch das nächste Setup blockieren.
+    let quarantine = tempfile::Builder::new()
+        .prefix("Hoerbuchkloeppler-fehlstart-")
+        .tempdir_in(
+            root.parent()
+                .ok_or("Installationsordner ohne übergeordneten Ordner.")?,
+        )
+        .map_err(io_message)?;
+    move_version(&versions.join(failed), &quarantine.path().join(failed)).map_err(io_message)?;
     let _ = quarantine.keep();
     Ok(())
 }
@@ -686,8 +709,39 @@ mod tests {
     }
 
     #[test]
-    fn rollback_releases_version_name_for_another_attempt() {
+    fn rollback_accepts_missing_active_directory() {
         let root = TempDir::new().unwrap();
+        fs::create_dir_all(root.path().join("versions/0.0.1")).unwrap();
+        rollback(root.path(), "0.0.2", "0.0.1").unwrap();
+        assert_eq!(read_pointer(root.path()).unwrap().active, "0.0.1");
+    }
+
+    #[test]
+    #[cfg(windows)]
+    fn rollback_keeps_working_when_failed_version_is_locked() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let parent = TempDir::new().unwrap();
+        let root = TempDir::new_in(parent.path()).unwrap();
+        let versions = root.path().join("versions");
+        fs::create_dir_all(versions.join("0.0.1")).unwrap();
+        let failed = versions.join("0.0.2");
+        fs::create_dir(&failed).unwrap();
+        // FILE_FLAG_BACKUP_SEMANTICS erlaubt ein Handle auf den Ordner selbst.
+        let _lock = OpenOptions::new()
+            .read(true)
+            .share_mode(0)
+            .custom_flags(0x02000000)
+            .open(&failed)
+            .unwrap();
+        let warning = rollback(root.path(), "0.0.2", "0.0.1").unwrap();
+        assert!(warning.is_some());
+        assert_eq!(read_pointer(root.path()).unwrap().active, "0.0.1");
+    }
+
+    #[test]
+    fn rollback_releases_version_name_for_another_attempt() {
+        let parent = TempDir::new().unwrap();
+        let root = TempDir::new_in(parent.path()).unwrap();
         let versions = root.path().join("versions");
         fs::create_dir_all(versions.join("0.0.1")).unwrap();
         fs::create_dir(versions.join("0.0.2")).unwrap();
@@ -707,14 +761,14 @@ mod tests {
         rollback(root.path(), "0.0.2", "0.0.1").unwrap();
         assert_eq!(read_pointer(root.path()).unwrap().active, "0.0.1");
         fs::create_dir(versions.join("0.0.2")).unwrap();
-        let kept = fs::read_dir(versions)
+        let kept = fs::read_dir(parent.path())
             .unwrap()
             .flatten()
             .find(|entry| {
                 entry
                     .file_name()
                     .to_string_lossy()
-                    .starts_with("fehlstart-")
+                    .starts_with("Hoerbuchkloeppler-fehlstart-")
             })
             .unwrap();
         assert_eq!(

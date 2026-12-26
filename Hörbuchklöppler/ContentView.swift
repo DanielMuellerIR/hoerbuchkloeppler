@@ -51,47 +51,26 @@ struct ContentView: View {
 
     private func saveAndExport() {
         guard canExport else { return }
-        switch toolStatus.exportAvailability {
-        case .checking: return
-        case .available: flow.selectOutput(session: session, coverDrop: coverDrop, presentation: presentation)
-        case .unavailable(let message): presentation.present(.error(title: L10n.text("Tools Unavailable"), message: message))
-        }
+        flow.selectOutput(session: session, coverDrop: coverDrop, presentation: presentation)
     }
 
-
     var body: some View {
-        ZStack {
-            HSplitView {
-                SidebarMetadataView(session: session, toolStatus: toolStatus, onFileDrop: { provider in
-                    coverDrop.load(provider, session: session)
-                }, showSettings: { presentation.request(.settings) })
-
-                VStack {
-                    ChapterListView(session: session, preview: preview)
-                    ExportFooterView(
-                        busyMessage: flow.activity?.description ?? (coverDrop.isPending ? L10n.text("Loading cover…") : nil),
-                        canExport: canExport,
-                        canOpenCLI: canHandOffToCLI && session.cliFolderIfRepresentable != nil && kloepplerURL != nil,
-                        cliHelp: cliHandoffHelp,
-                        export: saveAndExport,
-                        cancelWork: {
-                            if flow.activity != nil { flow.cancelWork() }
-                            else { coverDrop.cancel() }
-                        },
-                        openCLI: copyAndOpenCLI
-                    )
-                }
-            }
-
-            if session.showOverlay {
-                ConversionOverlayView(session: session)
-                    .transition(.opacity)
-                    .zIndex(10)
-                    .onAppear {
-                        Task { @MainActor in documentOpen.window?.makeFirstResponder(nil) }
-                    }
-            }
+        VStack(spacing: 0) {
+            ProjectToolbar(
+                undoRouter: undoRouter,
+                isConverting: session.isConverting,
+                canSaveProject: canSaveProject,
+                openProject: { projectPanel(save: false) },
+                saveProject: { projectPanel(save: true) },
+                importSources: chooseImportSources,
+                newWindow: { openWindow(id: DocumentOpenCoordinator.windowID) },
+                showSettings: { presentation.request(.settings) }
+            )
+            .disabled(session.showOverlay)
+            Divider()
+            workspace
         }
+        .ignoresSafeArea(.container, edges: .top)
         .background { sheetHost }
         .task { await checkTools() }
         .onChange(of: modelErrors.map { $0.message.wrappedValue }) { _ in receiveModelErrors() }
@@ -107,22 +86,8 @@ struct ContentView: View {
         }
         .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
         .frame(minWidth: 850, minHeight: 650)
-        .toolbar {
-            Button(L10n.text("Open Project…")) { projectPanel(save: false) }
-                .keyboardShortcut("o", modifiers: [.command, .shift])
-                .disabled(session.isConverting)
-            Button(L10n.text("Save Project…")) { projectPanel(save: true) }
-                .keyboardShortcut("s", modifiers: .command)
-                .disabled(!canSaveProject)
-            Button(L10n.text("Undo")) { undoRouter.undo() }.disabled(!undoRouter.canUndo)
-            Button(L10n.text("Redo")) { undoRouter.redo() }.disabled(!undoRouter.canRedo)
-            Button(L10n.text("Add Files or Folders…"), action: chooseImportSources)
-                .keyboardShortcut("o", modifiers: .command)
-                .disabled(session.isConverting)
-        }
-        .safeAreaInset(edge: .bottom) { importStatus }
         .onDrop(of: [.fileURL], isTargeted: nil) { providers in
-            guard !session.isConverting else { return false }
+            guard !session.isConverting, !session.showOverlay else { return false }
             importProviders(providers)
             return true
         }
@@ -146,10 +111,53 @@ struct ContentView: View {
         }
     }
 
+    private var workspace: some View {
+        let chapterCount = session.audioFiles.count
+        let chapterCountText = chapterCount == 1 ? L10n.text("1 Chapter") : L10n.text("\(chapterCount) Chapters")
+        return ZStack {
+            HStack(spacing: 0) {
+                SidebarMetadataView(session: session, toolStatus: toolStatus, onFileDrop: { provider in
+                    coverDrop.load(provider, session: session)
+                }, showSettings: { presentation.request(.settings) })
+                Divider()
+
+                VStack(spacing: 0) {
+                    ChapterListView(session: session, preview: preview, chapterCountText: chapterCountText)
+                    if session.isImporting || !session.projectSourceIssues.isEmpty {
+                        importStatus
+                    }
+                    ExportFooterView(
+                        chapterCountText: chapterCount > 0 ? chapterCountText : nil,
+                        totalDuration: session.totalDuration,
+                        busyMessage: flow.activity?.description ?? (coverDrop.isPending ? L10n.text("Loading cover…") : nil),
+                        canExport: canExport,
+                        canOpenCLI: canHandOffToCLI && session.cliFolderIfRepresentable != nil && kloepplerURL != nil,
+                        cliHelp: cliHandoffHelp,
+                        export: saveAndExport,
+                        cancelWork: {
+                            if flow.activity != nil { flow.cancelWork() }
+                            else { coverDrop.cancel() }
+                        },
+                        openCLI: copyAndOpenCLI
+                    )
+                }
+            }
+
+            if session.showOverlay {
+                ConversionOverlayView(session: session)
+                    .transition(.opacity)
+                    .zIndex(10)
+                    .onAppear {
+                        Task { @MainActor in documentOpen.window?.makeFirstResponder(nil) }
+                    }
+            }
+        }
+    }
+
     private var canExport: Bool {
         !session.isConverting && !session.isImporting && !session.audioFiles.isEmpty
             && !session.isPreparingArtwork && !coverDrop.isPending
-            && flow.activity == nil && flow.preview == nil && toolStatus.exportAvailability != .checking
+            && flow.activity == nil && flow.preview == nil && toolStatus.exportAvailability == .available
     }
 
     private var canSaveProject: Bool {
@@ -190,10 +198,14 @@ struct ContentView: View {
 
     private var importStatus: some View {
         VStack(alignment: .leading, spacing: 0) {
-            VStack(alignment: .leading) {
-                ForEach(session.projectSourceIssues) { issue in
-                    Text("\(issue.reason): \(issue.path)").foregroundStyle(.red).textSelection(.enabled)
+            Divider()
+            if !session.projectSourceIssues.isEmpty {
+                ViewThatFits(in: .vertical) {
+                    projectSourceIssues
+                        .fixedSize(horizontal: false, vertical: true)
+                    ScrollView { projectSourceIssues }
                 }
+                .frame(maxHeight: 100)
             }
             if session.isImporting {
                 HStack {
@@ -208,6 +220,19 @@ struct ContentView: View {
                 .padding(8)
             }
         }
+        .background(Color(nsColor: .windowBackgroundColor))
+    }
+
+    private var projectSourceIssues: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(session.projectSourceIssues) { issue in
+                Text("\(issue.reason): \(issue.path)")
+                    .foregroundStyle(.red)
+                    .textSelection(.enabled)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(8)
     }
 
     private var modelErrors: [(title: String, message: Binding<String?>)] {
@@ -347,13 +372,20 @@ struct ContentView: View {
         }
     }
 
-    private func chooseImportSources() {
+    private func chooseImportSources(_ source: ImportSource) {
+        guard !session.isConverting else { return }
         let panel = NSOpenPanel()
-        panel.canChooseFiles = true
-        panel.canChooseDirectories = true
+        panel.canChooseFiles = source != .folders
+        panel.canChooseDirectories = source != .files
         panel.allowsMultipleSelection = true
         panel.prompt = L10n.text("Import")
-        panel.message = L10n.text("Select Audio Files or Folders")
+        switch source {
+        case .filesOrFolders: panel.message = L10n.text("Select Audio Files or Folders")
+        case .files:
+            panel.allowedContentTypes = FoundFile.audioExtensions.sorted().compactMap { UTType(filenameExtension: $0) }
+            panel.message = L10n.text("Select Audio Files")
+        case .folders: panel.message = L10n.text("Select Folders")
+        }
         presentation.present(panel) { response in
             // Eine bestätigte Auswahl ohne Dateien darf keinen leeren Batch
             // starten: Der entwertete dann die laufende Cover-Suche.

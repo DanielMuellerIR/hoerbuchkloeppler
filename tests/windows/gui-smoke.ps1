@@ -252,7 +252,7 @@ function Invoke-Export([string]$Path) {
         if ($null -ne $success -and (Test-Path -LiteralPath $Path -PathType Leaf)) { $true }
     } 80
     $null = Wait-For 'Explorer-Aktion für die M4B' {
-        Find-EnabledButton ('Im Explorer zeigen: ' + [IO.Path]::GetFileName($Path))
+        Find-EnabledButton ('Zielordner öffnen: ' + [IO.Path]::GetFileName($Path))
     }
 }
 
@@ -386,6 +386,9 @@ public static class HbkSmokeWindow {
                 $null -ne $sampleRate -and -not $sampleRate.Current.IsOffscreen) {
                 Find-EnabledButton 'Abbrechen'
             }
+        }
+        foreach ($name in @('Schließen', 'Minimieren', 'Maximieren')) {
+            $null = Wait-For "Fensteraktion im Einstellungsdialog: $name" { Find-EnabledButton $name }
         }
         Invoke-Button 'Abbrechen'
         $null = Wait-For 'Rückkehr aus Einstellungen' {

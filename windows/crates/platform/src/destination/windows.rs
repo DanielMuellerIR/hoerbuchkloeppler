@@ -3,7 +3,7 @@ use std::ffi::OsString;
 use std::fs::File;
 use std::io::{self, Read, Write};
 use std::mem::{offset_of, size_of};
-use std::os::windows::ffi::OsStrExt;
+use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::os::windows::io::{AsRawHandle, FromRawHandle};
 use std::path::{Component, Path, PathBuf, Prefix};
 use std::ptr::{null, null_mut};
@@ -24,6 +24,9 @@ const UNEXPECTED_ATTRIBUTES: u32 = FILE_ATTRIBUTE_REPARSE_POINT
     | FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS;
 const JOURNAL: &str = "wiederherstellung";
 const BACKUP: &str = "vorherige-ausgabe";
+const LEASE_PREFIX: &str = ".hbk-lease-";
+const JOURNAL_PREFIX: &str = ".hbk-recovery-";
+const NTFS_NAME_LIMIT: usize = 255;
 
 fn checked(result: i32) -> io::Result<()> {
     if result == 0 {
@@ -286,8 +289,19 @@ fn reserved_name(target: &Path, prefix: &str) -> OsString {
     name
 }
 
-pub(super) fn lease(target: &Path) -> io::Result<Lease> {
-    let path = target.with_file_name(reserved_name(target, ".hbk-lease-"));
+fn uses_shared_reservation(target: &Path) -> bool {
+    let name = target.file_name().expect("Dateiname wurde geprüft");
+    name.encode_wide().count() + JOURNAL_PREFIX.len() > NTFS_NAME_LIMIT
+}
+
+pub(super) fn lease(target: &Path, _: &Entry) -> io::Result<Lease> {
+    // Lange Ausgaben verwenden eine gemeinsame Sperre im Zielordner.
+    // Ältere Namensvarianten und Journale für kürzere Namen bleiben lesbar.
+    let path = if uses_shared_reservation(target) {
+        target.with_file_name(".hbk-lease")
+    } else {
+        target.with_file_name(reserved_name(target, LEASE_PREFIX))
+    };
     let handle = open(
         &path,
         GENERIC_WRITE | DELETE,
@@ -303,7 +317,11 @@ pub(super) fn work_path(parent: &Path, _: &Path) -> io::Result<PathBuf> {
 }
 
 fn journal_path(target: &Path) -> PathBuf {
-    target.with_file_name(reserved_name(target, ".hbk-recovery-"))
+    if uses_shared_reservation(target) {
+        target.with_file_name(".hbk-recovery")
+    } else {
+        target.with_file_name(reserved_name(target, JOURNAL_PREFIX))
+    }
 }
 
 pub(super) fn check_stage_available(target: &Path) -> io::Result<()> {
@@ -494,6 +512,26 @@ fn decode_stamp(line: &str) -> Option<Stamp> {
     })
 }
 
+fn journal_target_key(target: &Path) -> String {
+    target
+        .file_name()
+        .expect("Dateiname wurde geprüft")
+        .encode_wide()
+        .map(|unit| format!("{unit:04x}"))
+        .collect()
+}
+
+fn decode_target_key(key: &str) -> Option<OsString> {
+    let units = key.as_bytes().chunks_exact(4);
+    if !units.remainder().is_empty() || !(1..=NTFS_NAME_LIMIT).contains(&units.len()) {
+        return None;
+    }
+    let units: Vec<_> = units
+        .map(|code| u16::from_str_radix(std::str::from_utf8(code).ok()?, 16).ok())
+        .collect::<Option<_>>()?;
+    Some(OsString::from_wide(&units))
+}
+
 fn write_journal(
     work: &Path,
     target: &Path,
@@ -506,8 +544,13 @@ fn write_journal(
         open(&path, GENERIC_WRITE, SHARE_ALL, CREATE_NEW, OPEN_ENTRY)?,
         false,
     )?;
+    let header = if uses_shared_reservation(target) {
+        format!("HBK 3\n{}\n", journal_target_key(target))
+    } else {
+        "HBK 2\n".to_owned()
+    };
     let text = format!(
-        "HBK 2\n{}\n{} {}\n{}{}",
+        "{header}{}\n{} {}\n{}{}",
         work.file_name()
             .expect("Arbeitsordner hat einen Namen")
             .to_string_lossy(),
@@ -566,8 +609,9 @@ fn recover_inner(target: &Path, path: &Path, parents: &[(PathBuf, Identity)]) ->
         }
         pinned.push(handle);
     }
-    validate_volume(&pinned.last().expect("Ziel hat einen Elternpfad").handle)?;
-    let _lease = lease(target)?;
+    let parent = pinned.last().expect("Ziel hat einen Elternpfad");
+    validate_volume(&parent.handle)?;
+    let _lease = lease(target, parent)?;
     let journal = entry(
         open(
             path,
@@ -578,11 +622,26 @@ fn recover_inner(target: &Path, path: &Path, parents: &[(PathBuf, Identity)]) ->
         )?,
         false,
     )?;
+    let shared = uses_shared_reservation(target);
+    let limit = if shared { 2048 } else { 1024 };
     let mut text = String::new();
-    (&journal.handle).take(1025).read_to_string(&mut text)?;
+    (&journal.handle)
+        .take(limit as u64 + 1)
+        .read_to_string(&mut text)?;
     let mut lines = text.lines();
-    if text.len() > 1024 || lines.next() != Some("HBK 2") {
+    if text.len() > limit || lines.next() != Some(if shared { "HBK 3" } else { "HBK 2" }) {
         return Err(conflict("Wiederherstellungsnachweis ist ungültig"));
+    }
+    if shared {
+        let recorded_name = lines
+            .next()
+            .and_then(decode_target_key)
+            .ok_or_else(|| conflict("Dateiname im Wiederherstellungsnachweis ist ungültig"))?;
+        if recorded_name.as_os_str() != target.file_name().expect("Dateiname wurde geprüft") {
+            return Err(conflict(&format!(
+                "Der Wiederherstellungsnachweis gehört zu {recorded_name:?} im selben Ordner"
+            )));
+        }
     }
     let name = lines
         .next()
@@ -696,6 +755,41 @@ mod tests {
         assert_eq!(fs::read(&target).unwrap(), b"Original");
         assert!(!work.exists());
         assert!(!journal_path(&target).exists());
+    }
+
+    #[test]
+    fn full_length_target_uses_bounded_journal_and_recovers_its_own_output() {
+        let root = tempfile::tempdir().unwrap();
+        let parent = root.path().canonicalize().unwrap();
+        let target = parent.join(format!("{}.m4b", "a".repeat(251)));
+        let other_target = parent.join(format!("{}.m4b", "b".repeat(251)));
+        fs::write(&target, b"Original").unwrap();
+        let dest = Destination::snapshot(&target).unwrap();
+        let mut stage = dest.stage().unwrap();
+        assert!(Destination::snapshot(&other_target)
+            .unwrap()
+            .stage()
+            .is_err());
+        fs::write(stage.path(), b"Unfertige Ausgabe").unwrap();
+        let work = stage.work.clone();
+        let previous = &dest.target.as_ref().unwrap().stamp;
+        let staged = open_regular(stage.path()).unwrap().stamp;
+        write_journal(&work, &target, previous, &staged).unwrap();
+        stage.preserve = true;
+        drop(stage);
+
+        assert!(Destination::snapshot(&other_target)
+            .unwrap_err()
+            .contains("Der Wiederherstellungsnachweis gehört zu"));
+        assert!(Destination::snapshot(&target).unwrap().exists());
+        assert_eq!(fs::read(&target).unwrap(), b"Original");
+        assert!(!work.exists());
+        assert!(!journal_path(&target).exists());
+
+        let stage = Destination::snapshot(&target).unwrap().stage().unwrap();
+        fs::write(stage.path(), b"fertige Ausgabe").unwrap();
+        stage.commit().unwrap();
+        assert_eq!(fs::read(&target).unwrap(), b"fertige Ausgabe");
     }
 
     #[test]

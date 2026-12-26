@@ -161,7 +161,27 @@ impl Storage {
     }
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "linux")]
+fn storage(path: &Path) -> Option<Storage> {
+    use std::os::unix::{ffi::OsStrExt, fs::MetadataExt};
+    let device = path.metadata().ok()?.dev();
+    let name = std::ffi::CString::new(path.as_os_str().as_bytes()).ok()?;
+    let mut info = std::mem::MaybeUninit::uninit();
+    // statvfs initialisiert die Struktur nur bei Erfolg.
+    let stats = unsafe {
+        if libc::statvfs(name.as_ptr(), info.as_mut_ptr()) != 0 {
+            return None;
+        }
+        info.assume_init()
+    };
+    Some(Storage {
+        label: Some(path.display().to_string()),
+        identity: Some(device.to_string()),
+        available: stats.f_bavail.checked_mul(stats.f_frsize),
+    })
+}
+
+#[cfg(not(any(windows, target_os = "linux")))]
 fn storage(_: &Path) -> Option<Storage> {
     None
 }

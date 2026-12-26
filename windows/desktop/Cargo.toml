@@ -1,6 +1,6 @@
 [package]
 name = "hbk-desktop"
-version = "1.4.46"
+version = "1.4.48"
 edition = "2021"
 publish = false
 
@@ -30,7 +30,10 @@ uuid = {version = "1",features=["v4"]}
 arboard = {version="3",default-features=false}
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features=["Win32_Storage_FileSystem","Win32_Foundation","Win32_System_Console"] }
+windows-sys = { version = "0.61", features=["Win32_Storage_FileSystem","Win32_Foundation","Win32_System_Console","Win32_UI_Shell","Win32_UI_WindowsAndMessaging","Win32_UI_HiDpi","Win32_Graphics_Gdi"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = "0.2"
 
 [features]
 default = ["custom-protocol"]

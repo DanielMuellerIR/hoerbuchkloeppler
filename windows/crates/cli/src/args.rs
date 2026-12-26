@@ -235,6 +235,12 @@ pub fn parse(arguments: Vec<String>) -> Result<Command, String> {
         }
     }
     let sample_rate = number(values.remove("samplerate"), "samplerate", 8000, 48000)?;
+    if sample_rate.is_some_and(|rate| !hbk_book::AAC_RATES.contains(&(rate as u32))) {
+        return Err(format!(
+            "Für AAC sind folgende Abtastraten in Hz möglich: {:?}",
+            hbk_book::AAC_RATES
+        ));
+    }
     let max_duration = number(values.remove("max-duration"), "max-duration", 0, i64::MAX)?;
     let mono = match (flags.contains("mono"), flags.contains("stereo")) {
         (true, true) => return Err("--mono und --stereo schließen sich gegenseitig aus.".into()),

@@ -168,7 +168,12 @@ pub(super) fn analyze(
     if total * 1000.0 >= i64::MAX as f64 {
         return Err("Audiodauer überschreitet die darstellbare Zeitachse.".into());
     }
-    let container = matches!(discovery::extension(path).as_str(), "m4a" | "mp4" | "m4b");
+    // Symlinks und ihr Ziel können verschiedene Endungen haben.
+    let container = data["format"]["format_name"].as_str().is_some_and(|names| {
+        names
+            .split(',')
+            .any(|name| matches!(name, "mov" | "mp4" | "m4a" | "m4b"))
+    });
     if container && audio["codec_name"] == "aac" {
         if let (Some(rate), Some(frames)) =
             (number(&audio["sample_rate"]), number(&audio["nb_frames"]))

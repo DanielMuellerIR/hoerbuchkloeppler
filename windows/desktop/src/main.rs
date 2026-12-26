@@ -1,5 +1,6 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 mod actions;
+mod caption;
 mod edit;
 mod handoff;
 mod jobs;
@@ -12,7 +13,7 @@ use session::{Preferences, Session, Shared};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, RwLock};
-use tauri::{AppHandle, Manager, WebviewWindow, WebviewWindowBuilder, WindowEvent};
+use tauri::{AppHandle, Emitter, Manager, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
 
 type Result<T> = std::result::Result<T, String>;
@@ -47,6 +48,10 @@ fn new_window(app: &AppHandle, paths: Vec<PathBuf>) -> Result<()> {
     config.label = format!("book-{}", uuid::Uuid::new_v4());
     host.create(config.label.clone(), paths);
     let result = WebviewWindowBuilder::from_config(app, &config).and_then(|b| b.build());
+    #[cfg(windows)]
+    if let Ok(window) = &result {
+        let _ = caption::native::install(window);
+    }
     if let Err(e) = result {
         host.sessions.lock().unwrap().remove(&config.label);
         return Err(e.to_string());
@@ -81,7 +86,29 @@ async fn dispatch(window: WebviewWindow, request: Value) -> Result<Value> {
         if *exiting {
             return Err("Die Anwendung wird beendet.".into());
         }
-        actions::execute(&window, &host, &session, &action, request)?;
+        if action == "confirmClose" {
+            let s = session.lock().unwrap();
+            if s.operation.is_some() {
+                return Err("Bitte den laufenden Vorgang abschließen oder abbrechen.".into());
+            }
+            let dirty = s.dirty;
+            drop(s);
+            if !dirty
+                || confirm(
+                    &window,
+                    "Fenster schließen und ungespeicherte Änderungen verwerfen?",
+                )
+            {
+                // Die WebView hat ihre Eingaben bestätigt. Ein zweites
+                // CloseRequested könnte den eigenen Auftrag erneut einreihen.
+                if session.lock().unwrap().operation.is_none() {
+                    window.destroy().map_err(|error| error.to_string())?;
+                    return Ok(Value::Null);
+                }
+            }
+        } else {
+            actions::execute(&window, &host, &session, &action, request)?;
+        }
         let state = session.lock().unwrap().state();
         Ok(state)
     })
@@ -111,39 +138,15 @@ fn window_event(window: &tauri::Window, event: &WindowEvent) {
             let Ok(session) = host.session(window.label()) else {
                 return;
             };
-            // Keine blockierenden Dialoge auf dem Windows-Nachrichtenthread.
+            // Auch Alt+F4 muss zuerst noch nicht bestätigte Textfelder und
+            // ausstehende Aktionen der WebView übernehmen.
             if let Ok(s) = session.try_lock() {
-                if s.allow_close || (!s.dirty && s.operation.is_none()) {
+                if !s.loaded {
                     return;
                 }
             }
             api.prevent_close();
-            let Some(view) = window.get_webview_window(window.label()) else {
-                return;
-            };
-            std::thread::spawn(move || {
-                let mut s = session.lock().unwrap();
-                if s.operation.is_some() {
-                    s.failure("Bitte den laufenden Vorgang abschließen oder abbrechen.");
-                    s.emit(&view);
-                    return;
-                }
-                let dirty = s.dirty;
-                drop(s);
-                if !dirty
-                    || confirm(
-                        &view,
-                        "Fenster schließen und ungespeicherte Änderungen verwerfen?",
-                    )
-                {
-                    let mut s = session.lock().unwrap();
-                    if s.operation.is_none() {
-                        s.allow_close = true;
-                        drop(s);
-                        let _ = view.close();
-                    }
-                }
-            });
+            let _ = window.emit_to(window.label(), "request-close", ());
         }
         _ => {}
     }
@@ -214,6 +217,13 @@ fn run() -> Result<()> {
         std::env::args_os().skip(1),
         &std::env::current_dir().map_err(|e| e.to_string())?,
     );
+    let context = tauri::generate_context!();
+    #[cfg(windows)]
+    let context = {
+        let mut context = context;
+        context.config_mut().app.windows[0].decorations = false;
+        context
+    };
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
             let paths = paths(args.into_iter().skip(1).map(Into::into), Path::new(&cwd));
@@ -225,7 +235,7 @@ fn run() -> Result<()> {
             });
         }))
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![dispatch])
+        .invoke_handler(tauri::generate_handler![dispatch, caption::caption])
         .on_window_event(window_event)
         .setup(move |app| {
             let folder = app.path().app_local_data_dir()?;
@@ -233,15 +243,21 @@ fn run() -> Result<()> {
             let folder = std::env::var_os("HBK_TEST_PROFILE")
                 .map(PathBuf::from)
                 .unwrap_or(folder);
+            let mut capabilities = tools();
+            capabilities["updatesSupported"] = json!(hbk_update::runs_from_installation());
             let host = Host {
                 sessions: Mutex::default(),
                 prefs: Mutex::new(Preferences::load(folder.join("settings.json"))),
-                tools: tools(),
+                tools: capabilities,
                 focused: Mutex::new("main".into()),
                 exiting: RwLock::new(false),
             };
             host.create("main".into(), initial);
             app.manage(host);
+            #[cfg(windows)]
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = caption::native::install(&window);
+            }
             #[cfg(debug_assertions)]
             if std::env::var_os("HBK_TEST_PROFILE").is_some()
                 && std::env::var_os("HBK_TEST_DARK").is_some()
@@ -252,7 +268,7 @@ fn run() -> Result<()> {
             }
             Ok(())
         })
-        .run(tauri::generate_context!())
+        .run(context)
         .map_err(|e| e.to_string())
 }
 
@@ -263,6 +279,11 @@ fn main() {
         .as_deref()
     {
         Some("--hbk-install-health") => {
+            #[cfg(target_os = "linux")]
+            if !Path::new("/usr/bin/paplay").is_file() {
+                eprintln!("Für die Wiedergabe fehlt paplay (pulseaudio-utils).");
+                std::process::exit(1);
+            }
             if let Err(error) = tauri::webview_version()
                 .map_err(|e| e.to_string())
                 .and_then(|_| hbk_import::health())

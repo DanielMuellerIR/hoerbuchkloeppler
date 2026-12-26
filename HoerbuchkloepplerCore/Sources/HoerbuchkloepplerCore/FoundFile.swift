@@ -13,7 +13,7 @@ public struct FoundFile: Equatable, Sendable {
         case unsupported
     }
 
-    private static let audioExtensions: Set<String> = [
+    public static let audioExtensions: Set<String> = [
         "mp3", "m4a", "wav", "flac", "m4b", "mp4"
     ]
     private static let imageExtensions: Set<String> = ["jpg", "jpeg", "png"]

@@ -1,4 +1,5 @@
 import {button, element, progress, time} from "./dom.js";
+import {setModalCaption} from "./caption.js";
 
 const defaults = {
   isMono: true, bitrate: "48k", sampleRate: 32000, importWorkerLimit: 4, workerLimit: null,
@@ -19,6 +20,7 @@ function bytes(value) {
 }
 
 export function createDialogs(dialog, send) {
+  const content = dialog.querySelector("#dialogContent");
   let state = {};
   let current;
   let previousFocus;
@@ -31,6 +33,7 @@ export function createDialogs(dialog, send) {
     blockedUntilUpdate = undefined;
     conversionUI = undefined;
     dialog.close();
+    setModalCaption(false);
     document.body.classList.remove("dialogOpen");
     if (previousFocus?.isConnected && !previousFocus.disabled) previousFocus.focus();
   }
@@ -40,13 +43,14 @@ export function createDialogs(dialog, send) {
     current = {key, cancel};
     dialog.style.setProperty("--dialog-width", `${width}px`);
     dialog.style.height = height ? `${height}px` : "";
-    dialog.replaceChildren(element("h1", {id: "dialogTitle"}, title), body,
+    content.replaceChildren(element("h1", {id: "dialogTitle"}, title), body,
       element("div", {class: "dialogActions"}, actions));
     if (!dialog.open) {
       document.body.classList.add("dialogOpen");
+      setModalCaption(true);
       dialog.showModal();
     } else {
-      (dialog.querySelector("[autofocus]") ?? dialog.querySelector("button"))?.focus();
+      (content.querySelector("[autofocus]") ?? content.querySelector("button"))?.focus();
     }
   }
 
@@ -115,7 +119,8 @@ export function createDialogs(dialog, send) {
       const bitrates = state.bitrateOptions ?? (values.isMono
         ? ["24k", "32k", "48k", "64k", "96k", "128k"]
         : ["48k", "64k", "96k", "128k", "160k", "192k", "256k"]);
-      const rates = state.sampleRateOptions ?? [8000, 16000, 22050, 32000, 44100, 48000];
+      const rates = state.sampleRateOptions ?? [8000, 11025, 12000, 16000, 22050, 24000, 32000, 44100, 48000];
+      const rateChoices = [...new Set([...rates, values.sampleRate])].sort((a, b) => a - b);
       format.replaceChildren(element("legend", {}, "Kanal & Qualität"),
         select("Modus", [["mono", "Mono"], ["stereo", "Stereo"]], values.isMono ? "mono" : "stereo", value => {
           values.isMono = value === "mono";
@@ -123,7 +128,7 @@ export function createDialogs(dialog, send) {
           format.querySelector("select").focus();
         }),
         select("Bitrate", pairs([...new Set([values.bitrate, ...bitrates])]), String(values.bitrate), value => { values.bitrate = value; }),
-        select("Abtastrate", pairs([...new Set([values.sampleRate, ...rates])], " Hz"), String(values.sampleRate), value => { values.sampleRate = Number(value); }));
+        select("Abtastrate", pairs(rateChoices, " Hz"), String(values.sampleRate), value => { values.sampleRate = Number(value); }));
     }
     refreshFormat();
 
@@ -164,7 +169,7 @@ export function createDialogs(dialog, send) {
         values.maxDurationHours = checked ? null : duration;
         durationRow.hidden = checked;
       }), durationRow),
-      group("Updates", checkbox("Automatisch nach Updates suchen", values.automaticUpdates, checked => { values.automaticUpdates = checked; })),
+      ...state.updatesSupported === false ? [] : [group("Updates", checkbox("Automatisch nach Updates suchen", values.automaticUpdates, checked => { values.automaticUpdates = checked; }))],
     ), [button("Abbrechen", close), done("Fertig", () => sendAndClose("setSettings", {settings: values}, "settings"))]);
   }
 
@@ -237,7 +242,7 @@ export function createDialogs(dialog, send) {
         : files.length ? "Teilerfolg: Einige Ausgaben wurden erstellt" : "Keine erfolgreiche Ausgabe"));
       for (const path of files) {
         const name = path.split(/[\\/]/).at(-1);
-        outputs.append(button(`Im Explorer zeigen: ${name}`, () => send("revealOutput", {path}), {title: path}));
+        outputs.append(button(`Zielordner öffnen: ${name}`, () => send("revealOutput", {path}), {title: path}));
       }
     }
   }

@@ -84,7 +84,6 @@ pub struct Session {
     pub initial: Vec<PathBuf>,
     pub loaded: bool,
     pub check_id: u64,
-    pub allow_close: bool,
 }
 
 impl Session {
@@ -175,11 +174,11 @@ impl Session {
         let mut import = self.import.clone();
         import["issues"] = json!(self.issues);
         json!({
-            "revision":self.revision,"chapters":chapters,"metadata":self.book.metadata,
+            "updatesSupported":self.tools["updatesSupported"],"sampleRateOptions":hbk_book::AAC_RATES,"revision":self.revision,"chapters":chapters,"metadata":self.book.metadata,
             "settings":settings,"dirty":self.dirty,"projectPath":self.project,
             "canUndo":self.history.can_undo(),"canRedo":self.history.can_redo(),
             "canOpenCLI":self.can_handoff(),"canExport":self.issues.is_empty() && !self.book.chapters.is_empty(),
-            "cliHelp":if self.can_handoff(){"Befehl kopieren und PowerShell öffnen"}else{"Für einen unveränderten Ordnerimport verfügbar"},
+            "cliHelp":if self.can_handoff(){"Befehl kopieren und Terminal öffnen"}else{"Für einen unveränderten Ordnerimport verfügbar"},
             "busy":self.busy,"import":import,"cover":self.thumbnail,"tools":self.tools,"candidates":self.candidates,
             "playback":self.play_state,"fileInfo":self.file_info,"conversion":self.conversion,
             "outputPreview":self.preview,"update":self.update,"alert":self.alert

@@ -5,17 +5,20 @@ Sie erstellen M4B-Dateien mit Kapiteln, Metadaten und optionalem Cover.
 Die Desktop-App benötigt die WebView2-Laufzeit und für die Wiedergabe ein
 Windows-Standardausgabegerät. FFmpeg, FFprobe und MediaInfo liegen im Paket.
 
+![Hörbuchklöppler mit zehn Kapiteln unter Windows 11](../docs/screenshots/windows-de.png)
+
 ## Installation und erste Schritte
 
 1. Den persönlichen Installer `Hoerbuchkloeppler-<Version>-x64-Setup.exe`
    starten. Er installiert für das aktuelle Konto unter
    `%LOCALAPPDATA%\Programs\Hoerbuchkloeppler`. Die CLI lässt sich optional
    in den Benutzer-PATH aufnehmen. Danach ein neues Terminal öffnen.
-2. Im Startmenü Hörbuchklöppler öffnen. Über „Dateien oder Ordner hinzufügen …“
+2. Im Startmenü Hörbuchklöppler öffnen. Über „Hinzufügen“
    Quellen auswählen oder aus dem Explorer ins Fenster ziehen. Ordner werden
    natürlich sortiert. Ein Bild lässt sich auf das Coverfeld ziehen.
-3. Kapitel an der Note ziehen, mit Strg oder Umschalt auswählen und über das
-   Präfixfeld nummerieren. Zum Teilen die Wiedergabe starten und „Teilen“
+3. Kapitel an der Note ziehen, mit Strg oder Umschalt auswählen und über
+   „Nummerieren“ beschriften. Das Menü rechts neben „Zusammenführen“ enthält
+   das Titelpräfix und die Befehle zum Verschieben und Löschen. Zum Teilen die Wiedergabe starten und „Teilen“
    drücken. Zusammenführen setzt unmittelbar angrenzende Abschnitte derselben
    Quelle voraus. Strg+Z und Strg+Y bearbeiten den Kapitelverlauf. In einem
    Textfeld gelten sie für den Text.
@@ -26,6 +29,10 @@ Windows-Standardausgabegerät. FFmpeg, FFprobe und MediaInfo liegen im Paket.
    Bereits fertiggestellte Teile bleiben bei einem späteren Abbruch erhalten.
    Das Ergebnis lässt sich im Explorer anzeigen. Das Schließen des Protokolls
    lässt das Buch geöffnet.
+
+Die freie Fläche in der Titelleiste verschiebt das Fenster. Unter den Buchdaten
+öffnet „System bereit“ die Versionsdetails von FFmpeg und MediaInfo. Fehlt ein
+Werkzeug, steht an dieser Stelle eine Fehlermeldung.
 
 Die ZIP-Fassung läuft nach vollständigem Entpacken über
 `Hoerbuchkloeppler.exe`. Die Starter, die Registrierung „Öffnen mit“ und die

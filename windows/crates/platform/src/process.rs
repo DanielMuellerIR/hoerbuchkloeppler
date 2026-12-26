@@ -4,8 +4,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
 
-#[cfg(target_os = "macos")]
-#[path = "process_macos.rs"]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+#[path = "process_unix.rs"]
 mod native;
 #[cfg(windows)]
 #[path = "process_windows.rs"]

@@ -25,6 +25,9 @@ struct HoerbuchkloepplerApp: App {
         WindowGroup(id: DocumentOpenCoordinator.windowID) {
             ContentView()
         }
+        .windowStyle(.hiddenTitleBar)
+        .defaultSize(width: 1060, height: 712)
+        .windowResizability(.contentMinSize)
         .handlesExternalEvents(matching: ["*"])
         .commands { ChapterUndoCommands() }
     }

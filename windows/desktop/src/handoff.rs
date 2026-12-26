@@ -68,6 +68,30 @@ pub fn command(
     if exe.contains('\0') || args.iter().any(|arg| arg.contains('\0')) {
         return Err("Ein Argument enthält ein unzulässiges Nullzeichen.".into());
     }
+    #[cfg(target_os = "linux")]
+    {
+        return shell_command(exe, &args);
+    }
+    #[cfg(not(target_os = "linux"))]
+    windows_command(exe, &args)
+}
+
+#[cfg(any(test, target_os = "linux"))]
+fn shell_command(exe: &str, args: &[String]) -> Result<String, String> {
+    let words = std::iter::once(exe).chain(args.iter().map(String::as_str));
+    words
+        .map(|word| {
+            if word.chars().any(char::is_control) {
+                return Err("Der Terminalbefehl darf keine Steuerzeichen enthalten.".to_string());
+            }
+            Ok(format!("'{}'", word.replace('\'', "'\\''")))
+        })
+        .collect::<Result<Vec<_>, _>>()
+        .map(|words| words.join(" "))
+}
+
+#[cfg(not(target_os = "linux"))]
+fn windows_command(exe: &str, args: &[String]) -> Result<String, String> {
     let native = args
         .iter()
         .map(|arg| windows_argument(arg))
@@ -94,6 +118,7 @@ fn option(name: &str, value: impl std::fmt::Display) -> String {
     format!("--{name}={value}")
 }
 
+#[cfg(any(test, not(target_os = "linux")))]
 fn windows_argument(value: &str) -> String {
     // Die C-Laufzeit liest einfache Backslashes wörtlich. Direkt vor einem
     // Anführungszeichen muss jeder wörtliche Backslash verdoppelt werden.
@@ -114,6 +139,7 @@ fn windows_argument(value: &str) -> String {
     result
 }
 
+#[cfg(any(test, not(target_os = "linux")))]
 fn powershell_literal(value: &str) -> String {
     let mut result = String::from("('");
     for ch in value.chars() {
@@ -132,9 +158,24 @@ fn powershell_literal(value: &str) -> String {
     result
 }
 
-#[cfg(windows)]
+pub fn copy_text(text: String) -> Result<(), String> {
+    // Unter X11 muss der Eigentümer der Zwischenablage weiterleben.
+    static CLIPBOARD: std::sync::Mutex<Option<arboard::Clipboard>> = std::sync::Mutex::new(None);
+    let mut slot = CLIPBOARD
+        .lock()
+        .map_err(|_| "Zwischenablage ist gesperrt.")?;
+    if slot.is_none() {
+        *slot = Some(arboard::Clipboard::new().map_err(|e| e.to_string())?);
+    }
+    slot.as_mut()
+        .unwrap()
+        .set_text(text)
+        .map_err(|e| e.to_string())
+}
+
+#[cfg(any(windows, target_os = "linux"))]
 pub fn open(book: &Book, folder: &Path, cover_path: Option<&Path>) -> Result<(), String> {
-    use std::{path::PathBuf, process::Command};
+    use std::process::Command;
 
     if !book.cover_suppressed {
         if let Some(cover) = cover_path {
@@ -146,42 +187,66 @@ pub fn open(book: &Book, folder: &Path, cover_path: Option<&Path>) -> Result<(),
     }
     let exe = std::env::current_exe().map_err(|error| error.to_string())?;
     let directory = exe.parent().ok_or("Der Programmordner fehlt.")?;
-    let cli = directory.join("kloeppler.exe");
+    let cli = directory.join(if cfg!(windows) {
+        "kloeppler.exe"
+    } else {
+        "kloeppler"
+    });
     if !cli.is_file() {
-        return Err("Das Programm „kloeppler.exe“ wurde nicht gefunden.".into());
+        return Err("Das Programm „kloeppler“ wurde nicht gefunden.".into());
     }
     let invocation = command(&cli, book, folder, cover_path)?;
-    let local_app_data = std::env::var_os("LOCALAPPDATA").ok_or("LOCALAPPDATA fehlt.")?;
-    let terminal = PathBuf::from(local_app_data).join(r"Microsoft\WindowsApps\wt.exe");
-    let system_root = std::env::var_os("SystemRoot").ok_or("SystemRoot fehlt.")?;
-    let powershell =
-        PathBuf::from(system_root).join(r"System32\WindowsPowerShell\v1.0\powershell.exe");
-    if !powershell.is_file() {
-        return Err("Windows PowerShell wurde nicht gefunden.".into());
+    #[cfg(target_os = "linux")]
+    {
+        copy_text(invocation)?;
+        let mut child = Command::new("/usr/bin/x-terminal-emulator")
+            .current_dir(directory)
+            .spawn()
+            .map_err(|error| {
+                format!(
+                    "Der Befehl wurde kopiert. Das Terminal konnte nicht gestartet werden: {error}"
+                )
+            })?;
+        std::thread::spawn(move || {
+            let _ = child.wait();
+        });
+        Ok(())
     }
-    let mut clipboard = arboard::Clipboard::new()
-        .map_err(|error| format!("Zwischenablage konnte nicht geöffnet werden: {error}"))?;
-    clipboard
-        .set_text(invocation)
-        .map_err(|error| format!("CLI-Befehl konnte nicht kopiert werden: {error}"))?;
+    #[cfg(windows)]
+    {
+        use std::path::PathBuf;
+        let local_app_data = std::env::var_os("LOCALAPPDATA").ok_or("LOCALAPPDATA fehlt.")?;
+        let terminal = PathBuf::from(local_app_data).join(r"Microsoft\WindowsApps\wt.exe");
+        let system_root = std::env::var_os("SystemRoot").ok_or("SystemRoot fehlt.")?;
+        let powershell =
+            PathBuf::from(system_root).join(r"System32\WindowsPowerShell\v1.0\powershell.exe");
+        if !powershell.is_file() {
+            return Err("Windows PowerShell wurde nicht gefunden.".into());
+        }
+        let mut clipboard = arboard::Clipboard::new()
+            .map_err(|error| format!("Zwischenablage konnte nicht geöffnet werden: {error}"))?;
+        clipboard
+            .set_text(invocation)
+            .map_err(|error| format!("CLI-Befehl konnte nicht kopiert werden: {error}"))?;
 
-    // Weder Zwischenablage noch Benutzereingaben an Windows Terminal
-    // weiterreichen. Das neue Fenster öffnet einen leeren PowerShell-Tab.
-    Command::new(terminal)
-        .current_dir(directory)
-        .args(["-w", "new", "new-tab", "--startingDirectory", "."])
-        .arg(powershell)
-        .args(["-NoLogo", "-NoProfile"])
-        .spawn()
-        .map_err(|error| {
-            format!(
+        // Weder Zwischenablage noch Benutzereingaben an Windows Terminal
+        // weiterreichen. Das neue Fenster öffnet einen leeren PowerShell-Tab.
+        Command::new(terminal)
+            .current_dir(directory)
+            .args(["-w", "new", "new-tab", "--startingDirectory", "."])
+            .arg(powershell)
+            .args(["-NoLogo", "-NoProfile"])
+            .spawn()
+            .map_err(|error| {
+                format!(
                 "Der Befehl wurde kopiert. Windows Terminal konnte nicht gestartet werden: {error}"
             )
-        })?;
-    Ok(())
+            })?;
+        Ok(())
+    }
 }
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "linux")))]
 pub fn open(_book: &Book, _folder: &Path, _cover_path: Option<&Path>) -> Result<(), String> {
     Err("Windows Terminal ist nur unter Windows verfügbar.".into())
 }
@@ -207,6 +272,15 @@ mod tests {
     }
 
     #[test]
+    fn shell_quotes_and_rejects_control_codes() {
+        assert_eq!(
+            shell_command("kloeppler", &["O'Neil $(x)".into()]).unwrap(),
+            r"'kloeppler' 'O'\''Neil $(x)'"
+        );
+        assert!(shell_command("cli", &["abc\nxyz".into()]).is_err());
+    }
+
+    #[test]
     fn handoff_retains_defaults_empty_metadata_and_cover_precedence() {
         let book = Book {
             chapters: Vec::new(),
@@ -229,9 +303,14 @@ mod tests {
             Some(Path::new(r"C:\Bild.png")),
         )
         .unwrap();
-        assert!(text.contains(r#""--title=-Buch" "--author=""#));
-        assert!(text.contains(r#""--max-duration=2""#));
-        assert!(text.contains(r#""--verbose" "--no-cover""#));
+        #[cfg(target_os = "linux")]
+        assert!(text.contains("'--title=-Buch' '--author='"));
+        #[cfg(not(target_os = "linux"))]
+        {
+            assert!(text.contains(r#""--title=-Buch" "--author=""#));
+            assert!(text.contains(r#""--max-duration=2""#));
+            assert!(text.contains(r#""--verbose" "--no-cover""#));
+        }
         assert!(!text.contains("--cover="));
     }
 }

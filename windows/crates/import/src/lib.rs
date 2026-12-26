@@ -20,7 +20,7 @@ type Progress<'a> = &'a (dyn Fn(usize, usize, &str) + Sync);
 pub fn tools_dir() -> Result<PathBuf, String> {
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let dir = exe.parent().ok_or("Kein Programmordner")?.join("tools");
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
     let dir = if !dir.is_dir() {
         PathBuf::from("/opt/homebrew/bin")
     } else {

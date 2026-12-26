@@ -23,6 +23,8 @@ werden auf lokalem NTFS gespeichert. Für AAC verwendet Windows den Encoder
 von FFmpeg mit der gewählten Zielbitrate. Private Updates benötigen einen
 eingerichteten Kanal. Die folgenden Bauanleitungen gelten für macOS.
 
+![Die Windows-App mit demselben Projekt und der Werkzeugleiste in der Titelleiste](docs/screenshots/windows-de.png)
+
 ## Audioqualität und Dateigröße
 
 Die Voreinstellung für Sprache ist Mono-AAC mit 48 kbit/s und 32 kHz.
@@ -35,7 +37,7 @@ Für Musik oder Hörspiele kannst du Bitrate und Abtastrate erhöhen und
 Stereo wählen.
 
 <p align="center">
-  <img src="docs/screenshots/settings-de.png" width="450" alt="Audioeinstellungen mit Mono, 48 kbit/s und 32 kHz">
+  <img src="docs/screenshots/settings-de.png" width="900" alt="Audioeinstellungen mit Mono, 48 kbit/s und 32 kHz">
 </p>
 
 ## Kapitel bearbeiten und Projekt speichern

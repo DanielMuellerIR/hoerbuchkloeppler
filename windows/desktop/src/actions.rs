@@ -298,17 +298,33 @@ pub fn execute(
             {
                 return Err("Kein erzeugtes Hörbuch.".into());
             }
-            let root = std::env::var_os("SystemRoot").ok_or("Windows-Verzeichnis fehlt.")?;
-            Command::new(PathBuf::from(root).join("explorer.exe"))
-                .arg(format!("/select,{file}"))
-                .spawn()
-                .map_err(|e| e.to_string())?;
+            #[cfg(target_os = "linux")]
+            {
+                let folder = std::path::Path::new(file)
+                    .parent()
+                    .ok_or("Kein Zielordner.")?
+                    .canonicalize()
+                    .map_err(|e| e.to_string())?;
+                let mut child = Command::new("/usr/bin/xdg-open")
+                    .arg(folder)
+                    .spawn()
+                    .map_err(|e| e.to_string())?;
+                std::thread::spawn(move || {
+                    let _ = child.wait();
+                });
+            }
+            #[cfg(not(target_os = "linux"))]
+            {
+                let root = std::env::var_os("SystemRoot").ok_or("Windows-Verzeichnis fehlt.")?;
+                Command::new(PathBuf::from(root).join("explorer.exe"))
+                    .arg(format!("/select,{file}"))
+                    .spawn()
+                    .map_err(|e| e.to_string())?;
+            }
         }
         "copyText" => {
             let text = field("text")?.to_owned();
-            arboard::Clipboard::new()
-                .and_then(|mut c| c.set_text(text))
-                .map_err(|e| e.to_string())?;
+            handoff::copy_text(text)?;
         }
         "openCLI" => {
             let s = lock();

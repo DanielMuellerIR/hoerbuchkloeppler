@@ -1,5 +1,5 @@
 import {byId, button, element, icon, time, updateText, updateValue} from "./dom.js";
-import {connect} from "./host.js";
+import {connect, createStateReconciler} from "./host.js";
 import {createDialogs} from "./dialogs.js";
 
 export async function start(connectHost = connect) {
@@ -10,7 +10,9 @@ export async function start(connectHost = connect) {
   ];
   let state = {chapters: []};
   let host;
-  let revision = -1;
+  const reconcileState = createStateReconciler();
+  let closeRequested = false;
+  let confirmingClose = false;
   let selected = new Set();
   let activeChapter;
   let anchor;
@@ -22,6 +24,9 @@ export async function start(connectHost = connect) {
   let pending = Promise.resolve();
   let commandsPending = 0;
   let seeking = false;
+  let openDisclosure;
+  const toolStatus = byId("toolStatus");
+  const systemDetails = byId("systemDetails");
   const optimisticInputs = new Map();
 
   async function send(action, fields = {}) {
@@ -72,25 +77,33 @@ export async function start(connectHost = connect) {
     inputs.set(field, input);
     byId("metadata").append(element("label", {}, element("span", {}, icon(glyph), label), input));
   }
-  byId("settings").append(icon("gear"), " Einstellungen");
+  for (const [id, glyph] of Object.entries({open: "folder", save: "save", undo: "undo", redo: "redo",
+    importButton: "plus", menuButton: "more", chapterMenuButton: "more", removeCover: "trash",
+    settings: "gear", cli: "terminal"})) {
+    byId(id).prepend(icon(glyph));
+  }
+  byId("importButton").append(icon("down"));
+  byId("settings").append(icon("right"));
   document.querySelector(".emptyIcon").append(icon("note"));
 
-  function receive(next) {
-    if (!next || typeof next !== "object") return;
-    if (Number.isFinite(next.revision)) {
-      if (next.revision < revision) return;
-      revision = next.revision;
-    }
+  function receive(message) {
+    const next = reconcileState(message);
+    if (!next) return;
     if (next.partial) {
-      state = {...state, ...next};
-      if ("playback" in next && state.playback) {
-        updateSplit();
-        if (!seeking) byId("seek").value = state.playback.position ?? 0;
-        byId("time").value = time(byId("seek").value);
-      } else if (next.conversion) dialogs.receive(state);
-      else render();
+      const {partial, ...fields} = next;
+      state = {...state, ...fields};
+      if (Object.hasOwn(fields, "playback")) {
+        if (!state.playback) renderChapters();
+        else {
+          updateSplit();
+          if (!seeking) byId("seek").value = state.playback.position ?? 0;
+          byId("time").value = time(byId("seek").value);
+        }
+      }
+      if (Object.hasOwn(fields, "conversion")) dialogs.receive(state);
       return;
     }
+    byId("checkUpdates").hidden = next.updatesSupported === false;
     state = {...next, chapters: next.chapters ?? []};
     render();
   }
@@ -168,7 +181,7 @@ export async function start(connectHost = connect) {
     const remove = rowButton("trash", "Kapitel löschen", () => send("deleteChapters", {ids: [id]}), "danger");
     const glyph = element("span", {class: "chapterGlyph", draggable: "false", title: "Zum Sortieren ziehen"}, icon("note"));
     const node = element("div", {class: "chapter", role: "listitem", "data-id": id, tabindex: "-1"},
-      element("div", {class: "chapterMain"}, glyph, title, length, play, info, remove), name);
+      glyph, element("div", {class: "chapterText"}, title, name), length, play, info, remove);
     node.addEventListener("click", event => {
       if (event.target.closest("button")) return;
       select(id, event);
@@ -283,6 +296,14 @@ export async function start(connectHost = connect) {
     }
     byId("empty").hidden = Boolean(ids.size);
     byId("chapterPane").hidden = !ids.size;
+    if (!ids.size && openDisclosure?.id === "chapterMenuButton") closeDisclosure();
+    const count = `${ids.size} Kapitel`;
+    const seconds = state.chapters.reduce((sum, chapter) => sum + (chapter.duration || 0), 0);
+    const minutes = Math.floor(seconds / 60);
+    const hours = Math.floor(minutes / 60);
+    const duration = hours ? `${hours} Std. ${minutes % 60} Min.` : minutes ? `${minutes} Min.` : `${Math.round(seconds)} Sek.`;
+    updateText(byId("chapterCount"), count);
+    updateText(byId("chapterTotal"), ids.size ? `${count} · ${duration}` : "");
     if (restoreRowFocus) (rows.get(activeChapter)?.node ?? byId("importButton")).focus();
     renderSelection();
     const chapter = state.chapters.find(item => item.id === state.playback?.id);
@@ -298,6 +319,7 @@ export async function start(connectHost = connect) {
     const active = workActive();
     const title = state.dirty ? "Hörbuchklöppler • Ungespeichert" : "Hörbuchklöppler";
     if (document.title !== title) document.title = title;
+    byId("dirtyIndicator").hidden = !state.dirty;
     for (const id of ["open", "save", "saveAs", "importButton", "importFiles", "importFolders", "settings", "cover", "removeCover", "checkUpdates"]) byId(id).disabled = active;
     byId("undo").disabled = active || !state.canUndo;
     byId("redo").disabled = active || !state.canRedo;
@@ -314,19 +336,11 @@ export async function start(connectHost = connect) {
       byId("cover").replaceChildren(...contents);
     }
     byId("removeCover").hidden = !cover;
-    const toolNodes = [["FFmpeg", "ffmpeg"], ["MediaInfo", "mediaInfo"]].map(([label, key]) => {
-      const tool = state.tools?.[key];
-      return element("div", {class: tool?.available === false ? "danger" : ""}, `${label}: ${tool?.text ?? "Wird geprüft …"}`);
-    });
-    const toolStatus = byId("toolStatus");
-    const buttonStatus = toolNodes.map(node => node.textContent + node.className).join("\n");
-    if (toolStatus.dataset.status !== buttonStatus) {
-      toolStatus.dataset.status = buttonStatus;
-      toolStatus.replaceChildren(element("strong", {}, "System-Check"), ...toolNodes);
-    }
+    renderToolStatus();
     renderChapters();
-    byId("deleteAll").disabled = active;
-    byId("export").disabled = active || !state.chapters.length || state.canExport === false || commandsPending > 0;
+    byId("deleteAll").disabled = byId("prefix").disabled = active;
+    byId("export").disabled = active || !state.chapters.length || state.canExport === false
+      || state.tools?.ffmpeg?.available === false || commandsPending > 0;
     byId("cli").disabled = active || !state.canOpenCLI;
     byId("cli").title = state.cliHelp ?? "CLI öffnen";
     byId("busy").hidden = !state.busy;
@@ -348,16 +362,43 @@ export async function start(connectHost = connect) {
     dialogs.receive(state);
   }
 
-  function setImport(open) {
-    byId("importButton").setAttribute("aria-expanded", String(open));
-    byId("importMenu").hidden = !open;
-    if (open) byId("importFiles").focus();
+  function renderToolStatus() {
+    const tools = [["FFmpeg", state.tools?.ffmpeg], ["MediaInfo", state.tools?.mediaInfo]];
+    const fingerprint = JSON.stringify(tools);
+    if (toolStatus.dataset.status === fingerprint) return;
+    toolStatus.dataset.status = fingerprint;
+    const failed = tools.filter(([, tool]) => tool?.available === false).map(([label]) => label);
+    const ready = tools.every(([, tool]) => tool?.available === true);
+    const label = failed.length ? `${failed.join(" und ")} nicht verfügbar` : ready ? "System bereit" : "System wird geprüft …";
+    toolStatus.classList.toggle("danger", failed.length > 0);
+    toolStatus.classList.toggle("ready", ready);
+    toolStatus.replaceChildren(icon(failed.length ? "warning" : ready ? "check" : "info"), element("span", {}, label), icon("right"));
+    systemDetails.replaceChildren(element("strong", {}, "System-Check"),
+      ...tools.map(([name, tool]) => element("div", {class: tool?.available === false ? "danger" : "muted"},
+        `${name}: ${tool?.text ?? "Wird geprüft …"}`)));
   }
 
-  function setMenu(open) {
-    byId("menuButton").setAttribute("aria-expanded", String(open));
-    byId("appMenu").hidden = !open;
-    if (open) (byId("appMenu").querySelector("button:not(:disabled)") ?? byId("menuButton")).focus();
+  function closeDisclosure(restoreFocus = false) {
+    if (!openDisclosure) return;
+    const {trigger, panel} = openDisclosure;
+    trigger.setAttribute("aria-expanded", "false");
+    panel.hidden = true;
+    openDisclosure = undefined;
+    if (restoreFocus) trigger.focus();
+  }
+
+  for (const id of ["importButton", "menuButton", "chapterMenuButton", "toolStatus"]) {
+    const trigger = byId(id);
+    const panel = byId(trigger.getAttribute("aria-controls"));
+    trigger.addEventListener("click", () => {
+      const wasOpen = openDisclosure?.id === id;
+      closeDisclosure(wasOpen);
+      if (wasOpen) return;
+      openDisclosure = {id, trigger, panel};
+      trigger.setAttribute("aria-expanded", "true");
+      panel.hidden = false;
+      (panel.querySelector("button:not(:disabled), input:not(:disabled)") ?? panel).focus();
+    });
   }
 
   const commands = {
@@ -368,22 +409,34 @@ export async function start(connectHost = connect) {
   };
   for (const [id, action] of Object.entries(commands)) {
     byId(id).addEventListener("click", () => {
-      if (!byId("appMenu").hidden) { setMenu(false); byId("menuButton").focus(); }
-      if (!byId("importMenu").hidden) { setImport(false); byId("importButton").focus(); }
+      closeDisclosure(openDisclosure?.panel.contains(byId(id)));
       void send(action);
     });
   }
-  byId("importButton").addEventListener("click", () => setImport(byId("importMenu").hidden));
-  byId("menuButton").addEventListener("click", () => setMenu(byId("appMenu").hidden));
   document.addEventListener("click", event => {
-    if (!byId("importMenu").hidden && !event.target.closest("#importButton,#importMenu")) setImport(false);
-    if (!byId("appMenu").hidden && !event.target.closest("#menuButton,#appMenu")) setMenu(false);
+    if (openDisclosure && !openDisclosure.trigger.contains(event.target) && !openDisclosure.panel.contains(event.target)) closeDisclosure();
   });
   byId("settings").addEventListener("click", () => dialogs.settings());
-  byId("deleteAll").addEventListener("click", () => dialogs.confirm("Alle Kapitel löschen?", () => send("deleteChapters", {ids: state.chapters.map(chapter => chapter.id)})));
-  byId("number").addEventListener("click", () => send("numberChapters", {ids: selectedIds(), prefix: byId("prefix").value}));
+  byId("deleteAll").addEventListener("click", () => {
+    closeDisclosure(true);
+    dialogs.confirm("Alle Kapitel löschen?", () => send("deleteChapters", {ids: state.chapters.map(chapter => chapter.id)}));
+  });
+  byId("number").addEventListener("click", () => {
+    closeDisclosure();
+    void send("numberChapters", {ids: selectedIds(), prefix: byId("prefix").value});
+  });
+  byId("prefix").addEventListener("keydown", event => {
+    if (event.key === "Enter" && !byId("number").disabled) {
+      event.preventDefault();
+      byId("number").focus();
+      byId("number").click();
+    }
+  });
   for (const [id, direction] of [["up", -1], ["down", 1]]) {
-    byId(id).addEventListener("click", () => send("moveChapters", {ids: selectedIds(), direction}));
+    byId(id).addEventListener("click", () => {
+      closeDisclosure(true);
+      void send("moveChapters", {ids: selectedIds(), direction});
+    });
   }
   byId("split").addEventListener("click", () => send("splitChapter", {id: state.playback.id, position: state.playback.position}));
   byId("merge").addEventListener("click", () => send("mergeChapters", {ids: selectedIds()}));
@@ -398,14 +451,8 @@ export async function start(connectHost = connect) {
     renderChapters();
   });
   document.addEventListener("keydown", event => {
-    if (event.key === "Escape" && !byId("importMenu").hidden) {
-      setImport(false);
-      byId("importButton").focus();
-      return;
-    }
-    if (event.key === "Escape" && !byId("appMenu").hidden) {
-      setMenu(false);
-      byId("menuButton").focus();
+    if (event.key === "Escape" && openDisclosure && !byId("dialog").open) {
+      closeDisclosure(true);
       return;
     }
     if (byId("dialog").open || !event.ctrlKey || event.altKey || event.isComposing) return;
@@ -442,10 +489,29 @@ export async function start(connectHost = connect) {
     byId("connection").hidden = false;
   }
 
+  async function requestClose() {
+    if (!host) {
+      closeRequested = true;
+      return;
+    }
+    if (confirmingClose) return;
+    confirmingClose = true;
+    try {
+      // change-Handler hängen ihre Schreibaktionen vor der Schließbestätigung an die Warteschlange.
+      document.activeElement?.blur();
+      closeRequested = false;
+      await send("confirmClose");
+    } finally {
+      confirmingClose = false;
+    }
+  }
+
   render();
   try {
-    host = await connectHost(receive, dropEvent, connectionError);
-    await send("getState");
+    host = await connectHost(receive, dropEvent, connectionError, requestClose);
+    const initialState = send("getState");
+    if (closeRequested) void requestClose();
+    await initialState;
   } catch (error) {
     connectionError(error);
   }

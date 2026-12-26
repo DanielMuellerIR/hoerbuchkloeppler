@@ -22,6 +22,8 @@ Save audiobooks to a local NTFS drive. Windows uses FFmpeg's AAC encoder
 at the selected target bitrate. Private updates require a configured feed.
 The macOS build instructions below remain unchanged.
 
+![The Windows app with the same ten chapters and project controls in the title bar](docs/screenshots/windows-de.png)
+
 ## Audio quality and file size
 
 The default for narration is mono AAC at 48 kbit/s and 32 kHz. The
@@ -33,7 +35,7 @@ For music or dramatized recordings, you can increase the bitrate and
 sample rate and use stereo.
 
 <p align="center">
-  <img src="docs/screenshots/settings-en.png" width="450" alt="Audio encoding settings with mono selected at 48 kbit/s and 32 kHz">
+  <img src="docs/screenshots/settings-en.png" width="900" alt="Audio encoding settings with mono selected at 48 kbit/s and 32 kHz">
 </p>
 
 ## Edit chapters and save a project

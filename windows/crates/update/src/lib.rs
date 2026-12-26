@@ -66,6 +66,10 @@ fn open_lock(root: &Path) -> Result<File, String> {
         .map_err(|error| error.to_string())
 }
 
+pub fn runs_from_installation() -> bool {
+    std::env::current_exe().is_ok_and(|exe| installed_location(&exe).is_some())
+}
+
 fn installed_location(exe: &Path) -> Option<(&Path, &str)> {
     let dir = exe.parent()?;
     let versions = dir.parent()?;
