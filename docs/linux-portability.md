@@ -21,6 +21,16 @@ benötigt. Der Export setzt ein lokales Dateisystem mit Verzeichnissperren und
 `renameat2` für den exklusiven bzw. atomaren Dateitausch voraus. Ein Linux-
 Installer und automatische Updates für Linux sind nicht enthalten.
 
+Ein aktives PulseAudio- oder PipeWire-Gerät lässt sich mit einer stummen
+Hörprobe prüfen. Der Test erzeugt eine WAV-Datei, verfolgt die Wiedergabe
+bis zum Ende und bricht einen zweiten Durchlauf vorzeitig ab. Der angegebene
+Ordner muss `ffmpeg` enthalten.
+
+```bash
+HBK_TEST_TOOLS=/usr/bin cargo test --locked -p hbk-playback \
+  pulse_reports_position_and_stops -- --ignored
+```
+
 ## Swift-Probe vom 2026-10-07
 
 Der geprüfte Swift-Stand unterstützt macOS.

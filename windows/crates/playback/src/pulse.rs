@@ -25,7 +25,9 @@ impl Player {
     pub fn start(tools: &Path, file: &Path, start: f64, duration: f64) -> Result<Self, String> {
         let source = pcm::decoder(tools, file, start, duration)?;
         let mut audio = Command::new("/usr/bin/paplay");
-        audio.env("LC_ALL", "C").args([
+        // Die Positionsmeldungen müssen englisch bleiben. Die reine C-Locale
+        // lehnt aber schon beim Start die Umlaute im Clientnamen ab.
+        audio.env("LC_ALL", "C.UTF-8").env_remove("LANGUAGE").args([
             "--raw",
             "--format=s16le",
             "--latency-msec=100",
@@ -282,6 +284,45 @@ fn retry_read_or_write(error: &io::Error) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    #[ignore = "Benötigt FFmpeg in HBK_TEST_TOOLS und ein aktives PulseAudio-Gerät."]
+    fn pulse_reports_position_and_stops() {
+        let tools = std::env::var_os("HBK_TEST_TOOLS").expect("FFmpeg-Ordner setzen");
+        let tools = Path::new(&tools);
+        let temp = tempfile::tempdir().unwrap();
+        let source = temp.path().join("Hörprobe.wav");
+        assert!(Command::new(tools.join("ffmpeg"))
+            .args([
+                "-nostdin",
+                "-loglevel",
+                "error",
+                "-f",
+                "lavfi",
+                "-i",
+                "anullsrc=r=44100:cl=mono:d=2"
+            ])
+            .arg(&source)
+            .status()
+            .unwrap()
+            .success());
+        let start = || Player::start(tools, &source, 0.0, 1.5).unwrap();
+        let player = start();
+        let deadline = Instant::now() + Duration::from_secs(6);
+        let mut last = 0.0;
+        while let Some(time) = player.position().unwrap() {
+            assert!((last..=1.5).contains(&time));
+            assert!(Instant::now() < deadline);
+            last = time;
+            thread::sleep(Duration::from_millis(10));
+        }
+        assert!(last > 0.8);
+
+        let player = start();
+        let stop = Instant::now();
+        drop(player);
+        assert!(stop.elapsed() < Duration::from_secs(1));
+    }
 
     #[test]
     fn stop_reaps_decoder_and_sink_without_a_reader() {
