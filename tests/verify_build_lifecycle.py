@@ -46,8 +46,8 @@ elif name == "uname":
     assert args == ["-m"]
     print(os.environ["HK_BUILD_ARCH"])
 elif name == "lipo":
-    assert args[:2] == ["-verify_arch", os.environ["HK_BUILD_ARCH"]], args
-    assert Path(args[2]).name == "ffmpeg" and Path(args[2]).is_file()
+    assert args[1:] == ["-verify_arch", os.environ["HK_BUILD_ARCH"]], args
+    assert Path(args[0]).name == "ffmpeg" and Path(args[0]).is_file()
     fail("lipo")
 elif name == "shasum":
     target = Path(args[-1])

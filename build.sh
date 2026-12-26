@@ -99,7 +99,8 @@ fetch_ffmpeg() (
     verify_sha256 "$tmp/ffmpeg.zip" "$FFMPEG_ARCHIVE_SHA256" "ffmpeg-Archiv"
     unzip -q -o "$tmp/ffmpeg.zip" -d "$tmp"
     verify_sha256 "$tmp/ffmpeg" "$FFMPEG_BINARY_SHA256" "ffmpeg-Binary"
-    if ! lipo -verify_arch "$FFMPEG_ARCH" "$tmp/ffmpeg"; then
+    # Apples lipo liest nach -verify_arch alle weiteren Argumente als Architekturen.
+    if ! lipo "$tmp/ffmpeg" -verify_arch "$FFMPEG_ARCH"; then
         echo "Fehler: Das geprüfte ffmpeg-Binary enthält keinen Code für $FFMPEG_ARCH." >&2
         exit 1
     fi
