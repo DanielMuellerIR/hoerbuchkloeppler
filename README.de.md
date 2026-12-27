@@ -198,3 +198,5 @@ beschriebenen FFmpeg-Programme unter GPL-3.0. Das Windows-Paket verwendet
 einen separaten FFmpeg-Build unter LGPL-3.0. Für MediaInfo CLI gilt
 BSD-2-Clause.
 [Drittlizenzen](THIRD-PARTY-NOTICES.md)
+
+[Änderungen](CHANGELOG.md)

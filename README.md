@@ -186,3 +186,5 @@ Swift Argument Parser for the macOS CLI. The macOS build uses the GPL-3.0
 FFmpeg binaries described above. The Windows package uses a separate
 LGPL-3.0 FFmpeg build. MediaInfo CLI is distributed under BSD-2-Clause.
 [Third-party notices](THIRD-PARTY-NOTICES.md)
+
+[Change history](CHANGELOG.md)
