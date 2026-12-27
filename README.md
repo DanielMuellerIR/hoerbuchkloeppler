@@ -16,19 +16,25 @@ The app and CLI use German if your first preferred language in macOS is
 German. Otherwise they use English. Restart the app after changing the
 language. The CLI option `--language` sets the audio language of the book.
 
-You can build the desktop app and CLI from source on
-[Windows 11 x64](windows/README.md) and [Linux x86_64](docs/linux-portability.md).
-Both platforms share a Rust engine, read version 1 projects and use FFmpeg's
-AAC encoder at the selected target bitrate. On Windows, save audiobooks to a
-local NTFS drive. Private Windows updates require a configured feed. On Linux,
-playback requires `paplay`. The build instructions below cover macOS.
+You can build the desktop app and CLI for [Windows 11 x64](windows/README.md)
+and [Linux x86_64](docs/linux-portability.md) from source. Both use a shared
+Rust engine, read version 1 projects and use FFmpeg's AAC encoder at the
+selected bitrate. Save audiobooks to a local NTFS drive on Windows.
+
+The Linux build is experimental. It needs locally installed FFmpeg, FFprobe
+and MediaInfo. Playback additionally uses `paplay`.
 
 ![The Windows app with the same ten chapters and project controls in the title bar](docs/screenshots/windows-de.png)
+
+Audio, artwork and projects are processed locally. On Windows, the app
+contacts the configured update feed when you check for updates. The
+[Windows guide](windows/README.md#private-updates) describes the optional
+background check and installation.
 
 ## Audio quality and file size
 
 The default for narration is mono AAC at 48 kbit/s and 32 kHz. The
-49-second release sample is 299 KB at these settings and 772 KB at
+49-second comparison recording is 299 KB at these settings and 772 KB at
 128 kbit/s, a reduction of about 61%. The recording is *Wunder über
 Wunder* from LibriVox's [Sammlung deutscher Gedichte 018](https://archive.org/details/sammlung_deutscher_gedichte_018_1506_librivox).
 
@@ -63,11 +69,11 @@ books into files numbered `-01`, `-02`, and so on.
 
 ## Install or build
 
-The app build requires macOS (Apple Silicon or Intel) and Xcode. The
-CLI-only build uses the Swift toolchain from the Xcode command-line tools.
-Build locally. The repository distributes source code, and `build.sh`
-fetches `ffmpeg` and `mediainfo` from their upstream projects. The
-resulting bundle contains GPL-licensed `ffmpeg`.
+The macOS app and CLI target macOS 13 or later on Apple Silicon and Intel.
+To build the app, use Xcode with Swift 6. For the CLI alone, the Xcode
+command-line tools with Swift 6 suffice. On the first build, `build.sh`
+downloads pinned builds of `ffmpeg` and `mediainfo`. The app bundle
+contains GPL-licensed `ffmpeg`.
 [Dependencies and licenses](docs/dependencies.md)
 
 ```bash
@@ -102,7 +108,7 @@ notarized app in a separately notarized DMG for use on your own Macs.
 ./release.sh --no-finder-layout  # skip Finder window layout
 ```
 
-## Command-line usage
+## Command-line usage on macOS
 
 From the project root, make the locally built CLI available in your shell.
 
@@ -142,7 +148,7 @@ Exit status is `0` on success, `64` for invalid arguments, `130` for an
 accepted Ctrl-C interruption, and `143` for an accepted SIGTERM.
 [CLI reference and verification](docs/build-and-test.md#cli-kloeppler)
 
-## Encoding modes
+## Encoding modes on macOS
 
 When you convert a complete file with one audio track to a single M4B in
 the original order, the app and CLI encode the audio in one pass. You can
@@ -174,7 +180,10 @@ chapter exceeds that limit, split it in the app first.
 
 [Architecture](docs/architecture.md) · [Building and testing](docs/build-and-test.md) · [Dependencies](docs/dependencies.md)
 
-The app and CLI are available under the [MIT License](LICENSE).
-Swift Argument Parser is fetched by SwiftPM. The `ffmpeg` and `mediainfo`
-binaries retain their upstream licenses (GPL-3.0 and BSD-2-Clause).
+The project is available under the [MIT License](LICENSE). SwiftPM fetches
+Swift Argument Parser for the macOS CLI. The macOS build uses the GPL-3.0
+FFmpeg binaries described above. The Windows package uses a separate
+LGPL-3.0 FFmpeg build. MediaInfo CLI is distributed under BSD-2-Clause.
 [Third-party notices](THIRD-PARTY-NOTICES.md)
+
+[Change history](CHANGELOG.md)

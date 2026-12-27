@@ -105,3 +105,7 @@ Quellen und Zielverzeichnisse werden erneut auf Identität geprüft; temporäre
 Dateien bleiben an Deskriptoren und Besitzer gebunden; Austausch und Rückzug
 dürfen fremde Einträge nicht löschen. Diese Eigenschaften müssen unter Linux
 erhalten und gegen dortige Dateisystem-Rennen geprüft werden.
+
+Diese Tabelle beschreibt den Swift-Stand der Probe vom 2026-10-07.
+Der oben beschriebene Linux-Build verwendet den gemeinsamen Rust-Workspace
+mit Tauri.

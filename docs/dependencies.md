@@ -4,7 +4,7 @@
 
 - `swift-argument-parser` (≥ 1.3.0) — CLI-Parsing (`Package.swift`).
 
-## Externe Tools (`ffmpeg`/`mediainfo`)
+## Externe Werkzeuge unter macOS
 
 | Tool | Wofür | Ort | Größe |
 |---|---|---|---|
@@ -35,6 +35,16 @@
   `ffmpeg` (`-f ffmetadata`, ausgewertet mit `FFMetadata.decodeChapters`).
   So funktioniert der m4b-Re-Import
   auch ohne separat installiertes ffprobe.
+
+## Externe Werkzeuge unter Windows und Linux
+
+Der Windows-Build lädt und prüft FFmpeg, FFprobe und MediaInfo aus den
+[festgelegten Archiven](../windows/tools/prepare-tools.py). Das Paket enthält
+die Werkzeuge samt zugehörigen DLLs, Herkunftsnachweis und Lizenzhinweisen.
+Für den experimentellen Linux-Build stammen die Werkzeuge aus der lokalen
+Installation.
+[Hinweise zum Linux-Build](linux-portability.md) ·
+[Drittanbieterhinweise](../THIRD-PARTY-NOTICES.md#windows-paket)
 
 ## Ausführungsrecht (x-Bit)
 
