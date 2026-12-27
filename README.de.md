@@ -21,14 +21,23 @@ Für [Windows 11 x64](windows/README.md) gibt es eine Desktop-App und eine
 CLI mit gemeinsamem Rust-Kern. Beide lesen Projekte der Version 1. Hörbücher
 werden auf lokalem NTFS gespeichert. Für AAC verwendet Windows den Encoder
 von FFmpeg mit der gewählten Zielbitrate. Private Updates benötigen einen
-eingerichteten Kanal. Die folgenden Bauanleitungen gelten für macOS.
+eingerichteten Kanal.
+
+Der [experimentelle Build für Linux x86_64](docs/linux-portability.md) nutzt
+denselben Rust-Kern und dieselbe Desktop-Oberfläche. Er braucht lokal
+installierte Programme für FFmpeg, FFprobe und MediaInfo.
 
 ![Die Windows-App mit demselben Projekt und der Werkzeugleiste in der Titelleiste](docs/screenshots/windows-de.png)
+
+Die Anwendung verarbeitet Audio, Cover und Projekte lokal. Unter Windows
+ruft sie bei der Updatesuche den eingerichteten Kanal ab. Die
+[Windows-Anleitung](windows/README.md#private-updates) erklärt die optionale
+Hintergrundsuche und die Installation.
 
 ## Audioqualität und Dateigröße
 
 Die Voreinstellung für Sprache ist Mono-AAC mit 48 kbit/s und 32 kHz.
-Die 49 Sekunden lange Hörprobe im Release belegt damit 299 KB und mit
+Die 49 Sekunden lange Vergleichsaufnahme belegt damit 299 KB und mit
 128 kbit/s 772 KB. Mit der Voreinstellung ist die Datei rund 61 % kleiner.
 Die Aufnahme *Wunder über Wunder* stammt aus LibriVox'
 [Sammlung deutscher Gedichte 018](https://archive.org/details/sammlung_deutscher_gedichte_018_1506_librivox).
@@ -66,12 +75,11 @@ Maximaldauer teilt lange Bücher in Dateien mit den Endungen `-01`,
 
 ## Installieren oder bauen
 
-Der App-Build benötigt macOS (Apple Silicon oder Intel) und Xcode. Für die
-CLI genügt die Swift-Toolchain aus den Xcode-Kommandozeilenwerkzeugen.
-Das Repository verteilt den Quellcode.
-Beim lokalen Build lädt `build.sh` die Programme `ffmpeg` und
-`mediainfo` von deren Projekten. Das fertige Bundle enthält
-GPL-lizenziertes `ffmpeg`.
+App und CLI für Mac sind auf macOS 13 oder neuer für Apple Silicon und Intel
+ausgelegt. Für den App-Build brauchst du Xcode mit Swift 6. Für die CLI
+genügen die Xcode-Kommandozeilenwerkzeuge mit Swift 6. Beim ersten Build
+lädt `build.sh` festgelegte Fassungen von `ffmpeg` und `mediainfo`. Das
+App-Bundle enthält GPL-lizenziertes `ffmpeg`.
 [Abhängigkeiten und Lizenzen](docs/dependencies.md)
 
 ```bash
@@ -107,7 +115,7 @@ notarisierte App in ein separat notarisiertes DMG für die eigenen Macs.
 ./release.sh --no-finder-layout  # Finder-Fensterlayout überspringen
 ```
 
-## Kommandozeile
+## Kommandozeile unter macOS
 
 Diese Befehle machen die lokal gebaute CLI vom Projektordner aus in der
 Shell verfügbar.
@@ -149,7 +157,7 @@ nach einem angenommenen Abbruch mit Ctrl-C und `143` nach einem
 angenommenen SIGTERM.
 [CLI-Referenz und Prüfungen](docs/build-and-test.md#cli-kloeppler)
 
-## Kodiermodi
+## Kodiermodi unter macOS
 
 Wenn du eine Datei mit einer Tonspur vollständig und in ursprünglicher
 Reihenfolge in eine M4B-Datei umwandelst, kodieren App und CLI den Ton in
@@ -184,7 +192,9 @@ bis zu 24 Stunden. Ist ein Kapitel länger, teile es zuerst in der App.
 
 [Architektur](docs/architecture.md) · [Bauen und testen](docs/build-and-test.md) · [Abhängigkeiten](docs/dependencies.md)
 
-App und CLI stehen unter der [MIT-Lizenz](LICENSE).
-SwiftPM lädt Swift Argument Parser. Die Programme `ffmpeg` und `mediainfo`
-behalten ihre Lizenzen GPL-3.0 und BSD-2-Clause.
+Der Projektcode steht unter der [MIT-Lizenz](LICENSE). Für die macOS-CLI
+lädt SwiftPM Swift Argument Parser. Der macOS-Build verwendet die oben
+beschriebenen FFmpeg-Programme unter GPL-3.0. Das Windows-Paket verwendet
+einen separaten FFmpeg-Build unter LGPL-3.0. Für MediaInfo CLI gilt
+BSD-2-Clause.
 [Drittlizenzen](THIRD-PARTY-NOTICES.md)

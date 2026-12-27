@@ -73,7 +73,7 @@ eigenen temporären Ordner, der beim Ende entfernt wird. Die Audio-Probe nutzt
 den nativen Linux-AAC-Encoder `aac`. Sie prüft den Werkzeugweg, keine akustische
 Gleichwertigkeit zum macOS-Encoder `aac_at/cvbr` und keine fertige CLI-Portierung.
 
-## Plattformgrenzen im aktuellen Code
+## Plattformgrenzen des untersuchten Swift-Stands
 
 | Bereich | Aktuelle Bindung | Erforderliche Trennung |
 | --- | --- | --- |
@@ -92,5 +92,6 @@ Dateien bleiben an Deskriptoren und Besitzer gebunden; Austausch und Rückzug
 dürfen fremde Einträge nicht löschen. Diese Eigenschaften müssen unter Linux
 erhalten und gegen dortige Dateisystem-Rennen geprüft werden.
 
-Eine spätere GUI kann erst auf einer funktionierenden Linux-CLI aufbauen.
-Web-, GTK- oder Qt-Oberflächen sind damit noch nicht ausgewählt oder umgesetzt.
+Diese Tabelle beschreibt den Swift-Stand der Probe vom 2026-10-07.
+Der oben beschriebene Linux-Build verwendet den gemeinsamen Rust-Workspace
+mit Tauri.

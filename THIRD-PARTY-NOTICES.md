@@ -1,40 +1,50 @@
 # Third-Party Notices
 
-Hörbuchklöppler nutzt die unten aufgeführte Drittsoftware. Für jede Komponente
-sind Lizenz und der vollständige Lizenztext bzw. Copyright-Vermerk wiedergegeben.
+Die Hinweise beziehen sich auf enthaltene Ressourcen und die beim lokalen Build
+eingebundenen Medienwerkzeuge. Der Projektcode und das projekteigene App-Icon
+stehen unter der [MIT-Lizenz](LICENSE), © 2026 Daniel Müller.
 
-**Wichtig zur Einordnung:** Dieses Repository verteilt **keine** Medienprogramme.
-`ffmpeg` und `mediainfo` liegen bewusst nicht im Repo — `build.sh` lädt sie beim
-Bauen vom jeweiligen offiziellen Upstream auf den Rechner des Bauenden, und erst
-die **lokal gebaute** App bündelt sie. Deshalb bietet dieses Projekt auch keine
-vorgebauten `.app`-/`.dmg`-Downloads an (Details unten unter „ffmpeg“).
-
-Hörbuchklöppler selbst steht unter der MIT-Lizenz, © 2026 Daniel Müller
-(siehe `LICENSE`). Das App-Icon ist eine Eigenarbeit dieses Projekts und fällt
-unter dieselbe Lizenz.
-
-Stand: 2026-12-09.
-
-## Übersicht
+## macOS-Build und gemeinsame Ressourcen
 
 | Komponente | Verwendung | Bezug | Lizenz |
 |---|---|---|---|
 | ffmpeg (`arm64`: Martin-Riedl-Build; `x86_64`: evermeet.cx-Build, „tessus“) | Audio-Slicing, Encoding, Muxing (separater Subprozess) | von `build.sh` passend zur Build-Architektur geladen; von der lokal gebauten App gebündelt | **GPL-3.0** (beide Builds mit `--enable-gpl --enable-version3`) |
-| MediaInfo CLI | Metadaten-/Bitraten-Auslesen (separater Subprozess) | von `build.sh` beim Bauen geladen; von der lokal gebauten App gebündelt | BSD-2-Clause |
+| MediaInfo CLI | Metadaten-/Bitraten-Auslesen (separater Subprozess) | von `build.sh` beim Bauen geladen, von der lokal gebauten Mac-App gebündelt | BSD-2-Clause |
 | swift-argument-parser | CLI-Parsing (nur `kloeppler`, statisch gelinkt) | von SwiftPM beim Bauen geladen | Apache-2.0 mit Runtime Library Exception |
 | Geist 1.10.0 | Variable Webschrift für Windows und Linux | [Geist-Release 1.10.0](https://github.com/vercel/geist-font/releases/tag/v1.10.0) | [SIL Open Font License 1.1](windows/ui/fonts/Geist-OFL.txt), © 2026 The Geist Project Authors |
-| Hörprobe (LibriVox-Aufnahme) | A/B-Klangbeispiel als Release-Asset | GitHub-Release-Asset, nicht im Repo | Public Domain |
+| Hörprobe (LibriVox-Aufnahme) | Vergleich der Audioeinstellungen | [LibriVox-Aufnahme](#hörprobe-wunder-über-wunder) | Public Domain laut LibriVox |
 
-Versionsstand beim Verfassen: ffmpeg 9.1 (Apple Silicon / `arm64`, Martin Riedl)
+In `build.sh` festgelegte Versionen: ffmpeg 9.1 (Apple Silicon / `arm64`, Martin Riedl)
 bzw. ffmpeg 8.1.2-tessus (Intel / `x86_64`, evermeet.cx), MediaInfo CLI 26.05,
-swift-argument-parser ≥ 1.3.0 (SwiftPM löst die konkrete Version auf).
+swift-argument-parser laut [Package.resolved](HoerbuchkloepplerCore/Package.resolved) 1.7.1.
 `build.sh` prüft jeweils fest gepinnte SHA-256-Prüfsummen; die tatsächlich
 gebündelten Versionen im fertigen Bundle zeigen `ffmpeg -version` bzw.
 `mediainfo --Version` an.
 
 ---
 
-## ffmpeg
+## Windows-Paket
+
+[prepare-tools.py](windows/tools/prepare-tools.py) prüft Größe und SHA-256
+der festgelegten Windows-Archive und liefert die Lizenztexte und Quellenhinweise
+für die enthaltenen Medienwerkzeuge. [package.py](windows/packaging/package.py)
+übernimmt die Hinweise samt `tools-provenance.txt` nach `licenses/` und fügt
+`Geist-OFL.txt` hinzu.
+
+| Komponente | Fassung und Verwendung | Mitgelieferter Hinweis |
+|---|---|---|
+| FFmpeg und FFprobe | `n8.1.4-49-gaa9f7a5289`, separater Prozess mit dynamischen FFmpeg-Bibliotheken | `FFmpeg-LGPL-3_0.txt` aus dem Archiv |
+| MediaInfo CLI | 26.12, separater Prozess | `MediaInfo-BSD-2-Clause.txt` aus dem Archiv |
+| libcurl | 8.23.0, DLL aus dem MediaInfo-Archiv | `libcurl.txt` |
+| Geist | Schrift der eingebetteten Desktop-Oberfläche für Windows und Linux | [SIL Open Font License 1.1](windows/ui/fonts/Geist-OFL.txt) |
+
+Die Quellen zu den Medienwerkzeugen stehen im Paket unter
+`licenses/Windows-Quellen.txt`. Die Rust-Abhängigkeiten sind in
+[Cargo.lock](windows/Cargo.lock) festgelegt. Die Desktop-App benötigt
+die WebView2-Laufzeit. Je nach Build übernimmt das Paketskript
+`WebView2Loader.dll` oder `libunwind.dll` aus dem Ordner der GUI.
+
+## ffmpeg unter macOS
 
 - **Lizenz der Binaries: GPL-3.0.** FFmpeg selbst ist LGPL-2.1-or-later; beide von
   `build.sh` geladenen Builds (Apple Silicon `arm64` von Martin Riedl und Intel
@@ -49,16 +59,11 @@ gebündelten Versionen im fertigen Bundle zeigen `ffmpeg -version` bzw.
 - **Quellcode:** https://ffmpeg.org/download.html (FFmpeg) sowie die jeweiligen
   Upstreams der einkompilierten Bibliotheken. Weder Martin Riedl noch evermeet.cx
   garantieren vollständige Corresponding-Source-Pakete passend zu jedem Binary.
-- **Nutzung durch Hörbuchklöppler:** ausschließlich als separater, unveränderter
-  Subprozess (`Process()`), keine Verlinkung gegen FFmpeg-Bibliotheken. Der
-  eigene Code bleibt dadurch MIT-lizenziert (bloße Aggregation).
-- **Konsequenz für die Verteilung:** Wer die **gebaute App weitergibt**, verteilt
-  damit das GPL-3.0-Binary und übernimmt die GPL-Pflichten (Lizenztext beilegen,
-  Corresponding Source bereitstellen oder schriftlich anbieten). Da entsprechende
-  Corresponding-Source-Pakete der Fremd-Builds nicht mitgeliefert werden, ist das
-  praktisch kaum sauber erfüllbar — **deshalb veröffentlicht dieses Projekt keine
-  gebauten Binaries**, sondern nur den Quellcode; jeder baut lokal (`./build.sh`).
-  Der vollständige GPL-3.0-Text liegt unter [`licenses/GPL-3.0.txt`](licenses/GPL-3.0.txt) bei.
+- **Nutzung durch Hörbuchklöppler:** als separater, unveränderter
+  Subprozess (`Process()`).
+- **Mac-Downloads:** Das Projekt stellt den Quellcode für den lokalen Build
+  bereit. `release.sh` ist für ein DMG zur eigenen Nutzung gedacht.
+  Der vollständige GPL-3.0-Text liegt unter [`licenses/GPL-3.0.txt`](licenses/GPL-3.0.txt).
 - **Laufzeit-Fallback:** Fehlt das gebündelte Binary, nutzt die App ein vom
   Nutzer installiertes ffmpeg aus `$PATH`/Homebrew/MacPorts; dabei findet keine
   Verteilung durch dieses Projekt statt.
@@ -343,8 +348,8 @@ Apache License
 - **Lizenz:** Public Domain (LibriVox)
 - **Quelle:** Track 03 aus „Sammlung deutscher Gedichte 018“, LibriVox —
   https://archive.org/details/sammlung_deutscher_gedichte_018_1506_librivox
-- **Verwendung:** 49-Sekunden-A/B-Klangbeispiel (`hoerprobe/`), als
-  GitHub-Release-Asset vorgesehen, nicht im Repository.
+- **Verwendung:** 49 Sekunden aus der Aufnahme für den Dateigrößenvergleich
+  in den READMEs.
 
 ```
 LibriVox recordings are in the public domain. No rights reserved.
