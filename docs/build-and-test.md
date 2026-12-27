@@ -23,13 +23,11 @@ App alternativ direkt über `Hörbuchklöppler.xcodeproj` in Xcode (oder
 `xcodebuild`) — dann müssen `ffmpeg`/`mediainfo` vorab via `./build.sh --deps-only`
 in `Resources/bin/` liegen (sonst greift zur Laufzeit der Homebrew-Fallback).
 
-## Begrenzter Linux-Probeweg
+## Linux x86_64
 
-Die vollständige CLI bleibt macOS-gebunden. Der ausgeführte Linux-Core-Build,
-die separat portablen Modelldateien und eine kleine AAC-/Kapitel-Gegenprobe sind
-in [linux-portability.md](linux-portability.md) dokumentiert.
-`bash tests/experiments/linux_core_probe.sh` ist ein Linux-Experiment mit
-vorhandenem Swift/ffmpeg/ffprobe, kein erfolgreicher Build der vollständigen CLI.
+Die [Bauanleitung für Linux](linux-portability.md) beschreibt die Desktop-App
+und die CLI aus dem Rust-Workspace unter `windows/`. Das ältere Skript
+`tests/experiments/linux_core_probe.sh` prüft nur Teile des macOS-Swift-Cores.
 
 ## CLI `kloeppler`
 

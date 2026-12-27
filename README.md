@@ -16,11 +16,12 @@ The app and CLI use German if your first preferred language in macOS is
 German. Otherwise they use English. Restart the app after changing the
 language. The CLI option `--language` sets the audio language of the book.
 
-A [Windows 11 x64 build](windows/README.md) is available from source.
-The desktop app and CLI share a Rust engine and read version 1 projects.
-Save audiobooks to a local NTFS drive. Windows uses FFmpeg's AAC encoder
-at the selected target bitrate. Private updates require a configured feed.
-The macOS build instructions below remain unchanged.
+You can build the desktop app and CLI from source on
+[Windows 11 x64](windows/README.md) and [Linux x86_64](docs/linux-portability.md).
+Both platforms share a Rust engine, read version 1 projects and use FFmpeg's
+AAC encoder at the selected target bitrate. On Windows, save audiobooks to a
+local NTFS drive. Private Windows updates require a configured feed. On Linux,
+playback requires `paplay`. The build instructions below cover macOS.
 
 ![The Windows app with the same ten chapters and project controls in the title bar](docs/screenshots/windows-de.png)
 
