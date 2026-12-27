@@ -160,9 +160,13 @@ fn paths(args: impl Iterator<Item = std::ffi::OsString>, cwd: &Path) -> Vec<Path
 
 fn tools() -> Value {
     let check = |name: &str, flag: &str| -> Result<String> {
-        let dir = hbk_import::tools_dir()?;
+        // Zur FFmpeg-Anzeige gehört auch der für Import und Vorschau nötige FFprobe.
+        if name == "ffmpeg" {
+            hbk_import::locate_tool("ffprobe")?;
+        }
+        let tool = hbk_import::locate_tool(name)?;
         let out = hbk_platform::run(
-            std::process::Command::new(hbk_import::program(&dir, name)).arg(flag),
+            std::process::Command::new(tool).arg(flag),
             &std::sync::atomic::AtomicBool::new(false),
             std::time::Duration::from_secs(5),
             256 * 1024,

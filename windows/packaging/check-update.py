@@ -187,6 +187,10 @@ def probe(args, workspace):
 
 
 def main():
+    # Windows verwendet bei umgeleiteter Ausgabe sonst oft die ANSI-Codepage.
+    # Auch Statusmeldungen mit Pfeilen müssen in SSH- und CI-Läufen ausgeben können.
+    if not sys.stdout.isatty():
+        sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ["helpers", "a-gui", "a-cli", "b-gui", "b-cli", "tools", "provenance",
                  "licenses", "tls-cert", "tls-key", "work-dir"]:

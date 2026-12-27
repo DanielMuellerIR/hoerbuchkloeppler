@@ -17,7 +17,7 @@ use std::time::Duration;
 const MAX_COVER: usize = 32 * 1024 * 1024;
 type Progress<'a> = &'a (dyn Fn(usize, usize, &str) + Sync);
 
-pub fn tools_dir() -> Result<PathBuf, String> {
+fn adjacent_tools_dir() -> Result<PathBuf, String> {
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let dir = exe.parent().ok_or("Kein Programmordner")?.join("tools");
     #[cfg(target_os = "macos")]
@@ -26,10 +26,25 @@ pub fn tools_dir() -> Result<PathBuf, String> {
     } else {
         dir
     };
-    for tool in ["ffmpeg", "ffprobe", "mediainfo"] {
-        if !program(&dir, tool).is_file() {
-            return Err(format!("Werkzeug {tool} fehlt in {}", dir.display()));
-        }
+    Ok(dir)
+}
+
+fn require_program(dir: &Path, name: &str) -> Result<PathBuf, String> {
+    let path = program(dir, name);
+    if !path.is_file() {
+        return Err(format!("Werkzeug {name} fehlt in {}", dir.display()));
+    }
+    Ok(path)
+}
+
+pub fn locate_tool(name: &str) -> Result<PathBuf, String> {
+    require_program(&adjacent_tools_dir()?, name)
+}
+
+pub fn tools_dir() -> Result<PathBuf, String> {
+    let dir = adjacent_tools_dir()?;
+    for name in ["ffmpeg", "ffprobe", "mediainfo"] {
+        require_program(&dir, name)?;
     }
     Ok(dir)
 }
