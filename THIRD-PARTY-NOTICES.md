@@ -3,7 +3,7 @@
 Hörbuchklöppler nutzt die unten aufgeführte Drittsoftware. Für jede Komponente
 sind Lizenz und der vollständige Lizenztext bzw. Copyright-Vermerk wiedergegeben.
 
-**Wichtig zur Einordnung:** Dieses Repository verteilt **keine** Drittbinaries.
+**Wichtig zur Einordnung:** Dieses Repository verteilt **keine** Medienprogramme.
 `ffmpeg` und `mediainfo` liegen bewusst nicht im Repo — `build.sh` lädt sie beim
 Bauen vom jeweiligen offiziellen Upstream auf den Rechner des Bauenden, und erst
 die **lokal gebaute** App bündelt sie. Deshalb bietet dieses Projekt auch keine
@@ -22,6 +22,7 @@ Stand: 2026-12-09.
 | ffmpeg (`arm64`: Martin-Riedl-Build; `x86_64`: evermeet.cx-Build, „tessus“) | Audio-Slicing, Encoding, Muxing (separater Subprozess) | von `build.sh` passend zur Build-Architektur geladen; von der lokal gebauten App gebündelt | **GPL-3.0** (beide Builds mit `--enable-gpl --enable-version3`) |
 | MediaInfo CLI | Metadaten-/Bitraten-Auslesen (separater Subprozess) | von `build.sh` beim Bauen geladen; von der lokal gebauten App gebündelt | BSD-2-Clause |
 | swift-argument-parser | CLI-Parsing (nur `kloeppler`, statisch gelinkt) | von SwiftPM beim Bauen geladen | Apache-2.0 mit Runtime Library Exception |
+| Geist 1.10.0 | Variable Webschrift für Windows und Linux | [Geist-Release 1.10.0](https://github.com/vercel/geist-font/releases/tag/v1.10.0) | [SIL Open Font License 1.1](windows/ui/fonts/Geist-OFL.txt), © 2026 The Geist Project Authors |
 | Hörprobe (LibriVox-Aufnahme) | A/B-Klangbeispiel als Release-Asset | GitHub-Release-Asset, nicht im Repo | Public Domain |
 
 Versionsstand beim Verfassen: ffmpeg 9.1 (Apple Silicon / `arm64`, Martin Riedl)

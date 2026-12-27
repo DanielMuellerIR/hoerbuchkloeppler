@@ -5,6 +5,9 @@
 Ab Version 1.4.48 enthält der Workspace unter `windows/` einen experimentellen
 Linux-Pfad für die gemeinsame Desktop-Oberfläche und die CLI. Die Swift-App
 bleibt macOS-spezifisch.
+Die Desktop-Oberfläche bindet die variable Schrift Geist ein. Die
+[SIL Open Font License 1.1](../windows/ui/fonts/Geist-OFL.txt) liegt bei
+den eingebetteten Frontend-Dateien.
 
 Für einen lokalen Build unter Linux x86_64 werden Rust, die
 Entwicklungspakete für GTK 3 und WebKitGTK 4.1 sowie die Tauri-Abhängigkeiten

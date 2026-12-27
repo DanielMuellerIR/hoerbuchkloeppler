@@ -7,6 +7,7 @@ export async function previewServer(port = 8080) {
     ["/", ["index.html", "text/html"]], ["/style.css", ["style.css", "text/css"]],
     ["/caption.css", ["caption.css", "text/css"]],
     ...["caption", "app", "host", "dom", "dialogs"].map(name => [`/${name}.js`, [`${name}.js`, "text/javascript"]]),
+    ["/fonts/Geist.woff2", ["fonts/Geist.woff2", "font/woff2"]],
     ["/app-icon.png", ["app-icon.png", "image/png"]],
     ["/mock.js", ["dev/mock.js", "text/javascript"]],
   ]);

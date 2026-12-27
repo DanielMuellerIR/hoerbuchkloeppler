@@ -104,6 +104,8 @@ def main():
             entries.append((path, name))
     entries.extend((args.tools / name, f"tools/{name}") for name in TOOLS)
     entries.append((args.provenance, "licenses/tools-provenance.txt"))
+    # Die Schrift ist als Frontend-Datei im GUI-Programm eingebettet.
+    entries.append((PACKAGING.parent / "ui/fonts/Geist-OFL.txt", "licenses/Geist-OFL.txt"))
     entries.extend((path, f"licenses/{path.name}") for path in licenses)
     if len(entries) > 256 or len({name.lower() for _, name in entries}) != len(entries):
         raise SystemExit("Zu viele oder doppelt benannte Paketdateien.")
