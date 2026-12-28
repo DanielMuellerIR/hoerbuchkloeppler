@@ -42,8 +42,12 @@ pub fn locate_tool(name: &str) -> Result<PathBuf, String> {
 }
 
 pub fn tools_dir() -> Result<PathBuf, String> {
+    tools_for(&["ffmpeg", "ffprobe", "mediainfo"])
+}
+
+pub fn tools_for(names: &[&str]) -> Result<PathBuf, String> {
     let dir = adjacent_tools_dir()?;
-    for name in ["ffmpeg", "ffprobe", "mediainfo"] {
+    for name in names {
         require_program(&dir, name)?;
     }
     Ok(dir)
@@ -53,22 +57,34 @@ pub fn program(dir: &Path, name: &str) -> PathBuf {
     dir.join(format!("{name}{}", std::env::consts::EXE_SUFFIX))
 }
 
+fn probe_version(dir: &Path, name: &str, timeout: Duration) -> Result<String, String> {
+    let flag = if name == "mediainfo" {
+        "--Version"
+    } else {
+        "-version"
+    };
+    let out = hbk_platform::run(
+        Command::new(require_program(dir, name)?).arg(flag),
+        &AtomicBool::new(false),
+        timeout,
+        256 * 1024,
+    )
+    .map_err(|error| format!("{name}: {error}"))?;
+    let detail = String::from_utf8_lossy(&out.stdout);
+    if !out.status.success() || detail.trim().is_empty() {
+        return Err(format!("{name} konnte nicht starten."));
+    }
+    Ok(detail.into_owned())
+}
+
+pub fn tool_version(name: &str) -> Result<String, String> {
+    probe_version(&adjacent_tools_dir()?, name, Duration::from_secs(5))
+}
+
 pub fn health() -> Result<(), String> {
     let dir = tools_dir()?;
-    for (name, arg) in [
-        ("ffmpeg", "-version"),
-        ("ffprobe", "-version"),
-        ("mediainfo", "--Version"),
-    ] {
-        let out = hbk_platform::run(
-            Command::new(program(&dir, name)).arg(arg),
-            &AtomicBool::new(false),
-            Duration::from_secs(8),
-            256 * 1024,
-        )?;
-        if !out.status.success() || out.stdout.is_empty() {
-            return Err(format!("{name} konnte nicht starten."));
-        }
+    for name in ["ffmpeg", "ffprobe", "mediainfo"] {
+        probe_version(&dir, name, Duration::from_secs(8))?;
     }
     Ok(())
 }
@@ -301,4 +317,18 @@ fn project_drops_unreadable_artwork_and_keeps_suppression() {
     prepare_project_cover(&mut book);
     assert!(book.cover.is_none());
     assert!(book.cover_suppressed);
+}
+
+#[cfg(test)]
+mod tool_tests {
+    use super::*;
+
+    #[test]
+    fn ffprobe_must_really_start() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(program(dir.path(), "ffprobe"), b"invalid").unwrap();
+        assert!(require_program(dir.path(), "ffprobe").is_ok());
+        let error = probe_version(dir.path(), "ffprobe", Duration::from_secs(1)).unwrap_err();
+        assert!(error.contains("ffprobe"));
+    }
 }

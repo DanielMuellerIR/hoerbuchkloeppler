@@ -216,7 +216,7 @@ pub fn export(shared: Shared, window: WebviewWindow) -> Result<()> {
                 s.tick(&window, "conversion");
             }
         };
-        let result = hbk_import::tools_dir().and_then(|tools| {
+        let result = hbk_import::tools_for(&["ffmpeg", "ffprobe"]).and_then(|tools| {
             hbk_media::encode(&book, &targets, &tools, &cancel, &progress, &mut published)
         });
         let mut s = shared.lock().unwrap();
@@ -267,7 +267,7 @@ pub fn play(shared: Shared, window: WebviewWindow, id: String, seek: Option<f64>
         return Ok(());
     }
     let player = hbk_playback::Player::start(
-        &hbk_import::tools_dir()?,
+        &hbk_import::tools_for(&["ffmpeg"])?,
         &chapter.read_source,
         chapter.start + offset,
         chapter.duration - offset,

@@ -340,7 +340,7 @@ export async function start(connectHost = connect) {
     renderChapters();
     byId("deleteAll").disabled = byId("prefix").disabled = active;
     byId("export").disabled = active || !state.chapters.length || state.canExport === false
-      || state.tools?.ffmpeg?.available === false || state.tools?.mediaInfo?.available === false
+      || state.tools?.ffmpeg?.available === false
       || commandsPending > 0;
     byId("cli").disabled = active || !state.canOpenCLI;
     byId("cli").title = state.cliHelp ?? "CLI öffnen";

@@ -159,22 +159,12 @@ fn paths(args: impl Iterator<Item = std::ffi::OsString>, cwd: &Path) -> Vec<Path
 }
 
 fn tools() -> Value {
-    let check = |name: &str, flag: &str| -> Result<String> {
-        // Zur FFmpeg-Anzeige gehört auch der für Import und Vorschau nötige FFprobe.
+    let check = |name: &str| -> Result<String> {
+        // Der Export benötigt beide Programme. Auch FFprobe muss starten können.
         if name == "ffmpeg" {
-            hbk_import::locate_tool("ffprobe")?;
+            hbk_import::tool_version("ffprobe")?;
         }
-        let tool = hbk_import::locate_tool(name)?;
-        let out = hbk_platform::run(
-            std::process::Command::new(tool).arg(flag),
-            &std::sync::atomic::AtomicBool::new(false),
-            std::time::Duration::from_secs(5),
-            256 * 1024,
-        )?;
-        if !out.status.success() {
-            return Err(format!("{name} konnte nicht starten."));
-        }
-        let detail = String::from_utf8_lossy(&out.stdout);
+        let detail = hbk_import::tool_version(name)?;
         let version = if name == "ffmpeg" {
             detail.split_whitespace().nth(2)
         } else {
@@ -185,7 +175,7 @@ fn tools() -> Value {
         Ok(format!("OK ({})", version.unwrap_or("verfügbar")))
     };
     let status = |result: Result<String>| json!({"available":result.is_ok(),"text":result.unwrap_or_else(|e|e)});
-    json!({"ffmpeg":status(check("ffmpeg","-version")),"mediaInfo":status(check("mediainfo","--Version"))})
+    json!({"ffmpeg":status(check("ffmpeg")),"mediaInfo":status(check("mediainfo"))})
 }
 
 // Beim Öffnen aus dem Explorer einzelne Projekte getrennt halten.

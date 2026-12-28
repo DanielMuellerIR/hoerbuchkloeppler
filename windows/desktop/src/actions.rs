@@ -85,7 +85,7 @@ fn file_info(shared: &Shared, id: &str) -> Result<()> {
         .ok_or("Das Kapitel fehlt.")?
         .read_source
         .clone();
-    let tool = hbk_import::program(&hbk_import::tools_dir()?, "mediainfo");
+    let tool = hbk_import::locate_tool("mediainfo")?;
     let output = hbk_platform::run(
         Command::new(tool).arg("--Language=de").arg(source),
         &AtomicBool::new(false),
