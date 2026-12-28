@@ -17,15 +17,14 @@ bevorzugten Sprachen steht. Sonst verwenden sie Englisch. Nach einer Änderung
 startest du die App neu. Die CLI-Option `--language` legt die Audiosprache
 des Hörbuchs fest.
 
-Für [Windows 11 x64](windows/README.md) gibt es eine Desktop-App und eine
-CLI mit gemeinsamem Rust-Kern. Beide lesen Projekte der Version 1. Hörbücher
-werden auf lokalem NTFS gespeichert. Für AAC verwendet Windows den Encoder
-von FFmpeg mit der gewählten Zielbitrate. Private Updates benötigen einen
-eingerichteten Kanal.
+Desktop-App und CLI lassen sich für [Windows 11 x64](windows/README.md)
+und [Linux x86_64](docs/linux-portability.md) aus dem Quellcode bauen. Beide
+nutzen denselben Rust-Kern, lesen Projekte der Version 1 und verwenden den
+AAC-Encoder von FFmpeg mit der gewählten Bitrate. Unter Windows speicherst du
+Hörbücher auf einem lokalen NTFS-Laufwerk.
 
-Der [experimentelle Build für Linux x86_64](docs/linux-portability.md) nutzt
-denselben Rust-Kern und dieselbe Desktop-Oberfläche. Er braucht lokal
-installierte Programme für FFmpeg, FFprobe und MediaInfo.
+Der Linux-Build ist experimentell. Er benötigt lokal installiertes FFmpeg,
+FFprobe und MediaInfo. Für die Wiedergabe kommt `paplay` dazu.
 
 ![Die Windows-App mit demselben Projekt und der Werkzeugleiste in der Titelleiste](docs/screenshots/windows-de.png)
 

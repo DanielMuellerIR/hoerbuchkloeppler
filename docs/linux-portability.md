@@ -1,10 +1,13 @@
-# Linux-Portierbarkeit
+# Hörbuchklöppler für Linux x86_64
 
 ## Desktop-App und CLI mit Rust
 
-Ab Version 1.4.48 enthält der Workspace unter `windows/` einen experimentellen
-Linux-Pfad für die gemeinsame Desktop-Oberfläche und die CLI. Die Swift-App
-bleibt macOS-spezifisch.
+Seit Version 1.4.48 nutzen Linux und Windows dieselbe Desktop-App und CLI
+aus dem Rust-Workspace unter `windows/`. Die App spielt Kapitel ab und lässt
+sie teilen, zusammenführen und umsortieren. App und CLI lesen `.hkproject`-Dateien
+der Version 1 und erzeugen M4B-Hörbücher mit Kapiteln, Cover und Metadaten.
+Für die AAC-Kodierung verwenden sie FFmpeg im Standard- oder Parallelmodus.
+
 Die Desktop-Oberfläche bindet die variable Schrift Geist ein. Die
 [SIL Open Font License 1.1](../windows/ui/fonts/Geist-OFL.txt) liegt bei
 den eingebetteten Frontend-Dateien.
@@ -20,7 +23,19 @@ cargo build --release --locked -p hbk-desktop -p hbk-cli
 Die Programme `Hoerbuchkloeppler` und `kloeppler` erwarten im benachbarten
 Ordner `tools/` ausführbare Programme oder Links für `ffmpeg`, `ffprobe` und
 `mediainfo`. Für die Wiedergabe wird `/usr/bin/paplay` aus `pulseaudio-utils`
-benötigt. Der Export setzt ein lokales Dateisystem mit Verzeichnissperren und
+benötigt. Sind die drei Medienwerkzeuge im Suchpfad installiert, lassen sie
+sich nach dem ersten Build im Standard-Ausgabeordner so verknüpfen und prüfen.
+
+```bash
+mkdir -p target/release/tools
+for tool in ffmpeg ffprobe mediainfo; do
+  ln -s "$(command -v "$tool")" "target/release/tools/$tool"
+done
+target/release/Hoerbuchkloeppler --hbk-install-health
+target/release/kloeppler --help
+```
+
+Der Export setzt ein lokales Dateisystem mit Verzeichnissperren und
 `renameat2` für den exklusiven bzw. atomaren Dateitausch voraus. Ein Linux-
 Installer und automatische Updates für Linux sind nicht enthalten.
 
@@ -34,7 +49,10 @@ HBK_TEST_TOOLS=/usr/bin cargo test --locked -p hbk-playback \
   pulse_reports_position_and_stops -- --ignored
 ```
 
-## Swift-Probe vom 2026-10-07
+## Historische Swift-Probe vom 2026-10-07
+
+Die folgenden Ergebnisse beziehen sich auf den damaligen Versuch, den
+macOS-Code unter Linux zu bauen. Die Linux-Version verwendet Rust.
 
 Der geprüfte Swift-Stand unterstützt macOS.
 Ein unveränderter Core-Build unter Linux scheitert bereits an
@@ -47,7 +65,7 @@ Linux-Mint-22.2-Host, begrenzt auf zwei CPUs und zwei GiB RAM. Die Quellen waren
 im Container nur lesbar eingebunden; Build- und Audiodaten blieben im
 Wegwerf-Container. Auf dem Host wurden keine Werkzeuge installiert.
 
-## Ausgeführte Gegenproben
+### Ausgeführte Gegenproben
 
 - `swift build -j 2 -Xswiftc -warnings-as-errors` für das vollständige Package:
   Exit 1 wegen fehlendem `AVFoundation`. `swift-argument-parser` 1.7.1 wurde
@@ -73,7 +91,7 @@ eigenen temporären Ordner, der beim Ende entfernt wird. Die Audio-Probe nutzt
 den nativen Linux-AAC-Encoder `aac`. Sie prüft den Werkzeugweg, keine akustische
 Gleichwertigkeit zum macOS-Encoder `aac_at/cvbr` und keine fertige CLI-Portierung.
 
-## Plattformgrenzen des untersuchten Swift-Stands
+### Plattformgrenzen des geprüften Swift-Stands
 
 | Bereich | Aktuelle Bindung | Erforderliche Trennung |
 | --- | --- | --- |
