@@ -117,7 +117,6 @@ fn execute(
         .into());
     }
     check_cancel()?;
-    let tools = hbk_import::tools_dir()?;
     let analysis_settings = Settings {
         import_worker_limit: options
             .import_workers
@@ -144,7 +143,7 @@ fn execute(
         Input::Folder(path) => hbk_import::load_with_artwork(
             std::slice::from_ref(path),
             &analysis_settings,
-            &tools,
+            &hbk_import::tools_dir()?,
             &CANCELLED,
             &progress,
             analyze_artwork,
@@ -152,7 +151,7 @@ fn execute(
         Input::Files(paths) => hbk_import::load_with_artwork(
             paths,
             &analysis_settings,
-            &tools,
+            &hbk_import::tools_dir()?,
             &CANCELLED,
             &progress,
             analyze_artwork,
@@ -210,6 +209,7 @@ fn execute(
             .to_owned()
             .into());
     }
+    let tools = hbk_import::tools_for(&["ffmpeg", "ffprobe"])?;
     output.started(&targets);
     let snapshots = targets
         .iter()

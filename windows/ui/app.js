@@ -340,7 +340,7 @@ export async function start(connectHost = connect) {
     renderChapters();
     byId("deleteAll").disabled = byId("prefix").disabled = active;
     byId("export").disabled = active || !state.chapters.length || state.canExport === false
-      || state.tools?.ffmpeg?.available === false
+      || state.tools?.ffmpeg?.available === false || state.tools?.ffprobe?.available === false
       || commandsPending > 0;
     byId("cli").disabled = active || !state.canOpenCLI;
     byId("cli").title = state.cliHelp ?? "CLI öffnen";
@@ -364,7 +364,8 @@ export async function start(connectHost = connect) {
   }
 
   function renderToolStatus() {
-    const tools = [["FFmpeg", state.tools?.ffmpeg], ["MediaInfo", state.tools?.mediaInfo]];
+    const tools = [["FFmpeg", state.tools?.ffmpeg], ["FFprobe", state.tools?.ffprobe],
+      ["MediaInfo", state.tools?.mediaInfo]];
     const fingerprint = JSON.stringify(tools);
     if (toolStatus.dataset.status === fingerprint) return;
     toolStatus.dataset.status = fingerprint;

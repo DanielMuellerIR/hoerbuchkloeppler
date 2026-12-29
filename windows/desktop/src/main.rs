@@ -160,12 +160,8 @@ fn paths(args: impl Iterator<Item = std::ffi::OsString>, cwd: &Path) -> Vec<Path
 
 fn tools() -> Value {
     let check = |name: &str| -> Result<String> {
-        // Der Export benötigt beide Programme. Auch FFprobe muss starten können.
-        if name == "ffmpeg" {
-            hbk_import::tool_version("ffprobe")?;
-        }
         let detail = hbk_import::tool_version(name)?;
-        let version = if name == "ffmpeg" {
+        let version = if name != "mediainfo" {
             detail.split_whitespace().nth(2)
         } else {
             detail
@@ -175,7 +171,11 @@ fn tools() -> Value {
         Ok(format!("OK ({})", version.unwrap_or("verfügbar")))
     };
     let status = |result: Result<String>| json!({"available":result.is_ok(),"text":result.unwrap_or_else(|e|e)});
-    json!({"ffmpeg":status(check("ffmpeg")),"mediaInfo":status(check("mediainfo"))})
+    json!({
+        "ffmpeg": status(check("ffmpeg")),
+        "ffprobe": status(check("ffprobe")),
+        "mediaInfo": status(check("mediainfo"))
+    })
 }
 
 // Beim Öffnen aus dem Explorer einzelne Projekte getrennt halten.

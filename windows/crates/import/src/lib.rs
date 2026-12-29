@@ -41,8 +41,10 @@ pub fn locate_tool(name: &str) -> Result<PathBuf, String> {
     require_program(&adjacent_tools_dir()?, name)
 }
 
+const IMPORT_TOOLS: &[&str] = &["ffmpeg", "ffprobe", "mediainfo"];
+
 pub fn tools_dir() -> Result<PathBuf, String> {
-    tools_for(&["ffmpeg", "ffprobe", "mediainfo"])
+    tools_for(IMPORT_TOOLS)
 }
 
 pub fn tools_for(names: &[&str]) -> Result<PathBuf, String> {
@@ -55,6 +57,20 @@ pub fn tools_for(names: &[&str]) -> Result<PathBuf, String> {
 
 pub fn program(dir: &Path, name: &str) -> PathBuf {
     dir.join(format!("{name}{}", std::env::consts::EXE_SUFFIX))
+}
+
+fn version_matches(name: &str, detail: &str) -> bool {
+    match name {
+        "ffmpeg" | "ffprobe" => detail
+            .trim_start()
+            .strip_prefix(name)
+            .and_then(|s| s.strip_prefix(" version "))
+            .is_some_and(|s| !s.trim().is_empty()),
+        "mediainfo" => detail
+            .lines()
+            .any(|line| line.trim_start().starts_with("MediaInfoLib - v")),
+        _ => false,
+    }
 }
 
 fn probe_version(dir: &Path, name: &str, timeout: Duration) -> Result<String, String> {
@@ -74,6 +90,9 @@ fn probe_version(dir: &Path, name: &str, timeout: Duration) -> Result<String, St
     if !out.status.success() || detail.trim().is_empty() {
         return Err(format!("{name} konnte nicht starten."));
     }
+    if !version_matches(name, &detail) {
+        return Err(format!("Unerwartete Versionsausgabe von {name}."));
+    }
     Ok(detail.into_owned())
 }
 
@@ -82,8 +101,8 @@ pub fn tool_version(name: &str) -> Result<String, String> {
 }
 
 pub fn health() -> Result<(), String> {
-    let dir = tools_dir()?;
-    for name in ["ffmpeg", "ffprobe", "mediainfo"] {
+    let dir = adjacent_tools_dir()?;
+    for name in IMPORT_TOOLS {
         probe_version(&dir, name, Duration::from_secs(8))?;
     }
     Ok(())
@@ -322,6 +341,18 @@ fn project_drops_unreadable_artwork_and_keeps_suppression() {
 #[cfg(test)]
 mod tool_tests {
     use super::*;
+
+    #[test]
+    fn version_output_identifies_the_tool() {
+        assert!(version_matches("ffprobe", "ffprobe version 9.1"));
+        assert!(!version_matches("ffprobe", "ffmpeg version 9.1"));
+        assert!(!version_matches("ffmpeg", "unbekannt"));
+        assert!(version_matches(
+            "mediainfo",
+            "MediaInfo Command line,\r\nMediaInfoLib - v26.10"
+        ));
+        assert!(!version_matches("mediainfo", "ffprobe version 9.1"));
+    }
 
     #[test]
     fn ffprobe_must_really_start() {

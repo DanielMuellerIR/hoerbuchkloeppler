@@ -7,7 +7,7 @@ Die Oberfläche registriert zuerst `window.__TAURI__.webviewWindow.getCurrentWeb
 - `chapters: [{id: string, title: string, name: string, duration: number, canMergeNext: boolean}]`. Zeiten in Sekunden. Kennungen bleiben beim Sortieren stabil.
 - `metadata: {title, author, genre, narrator, series, volumeNumber, language}`. Alle Werte sind Strings. `cover: string|null` enthält eine für den WebView geeignete Bild-URL, z. B. eine Data-URL.
 - `settings: {isMono, bitrate, sampleRate, importWorkerLimit, workerLimit, useParallelEncoding, analyzeLoudness, normalizeLoudness, maxDurationHours, automaticUpdates}`. Bitrate ist als String mit k angegeben, Hz und Limits als Zahl, `workerLimit` und `maxDurationHours` können null sein. Optionale `bitrateOptions: string[]` und `sampleRateOptions: number[]` enthalten die tatsächlich unterstützten Werte.
-- `tools: {ffmpeg, mediaInfo}`. Ein Werkzeug enthält optional `{available: boolean, text: string}`.
+- `tools: {ffmpeg, ffprobe, mediaInfo}`. Ein Werkzeug enthält optional `{available: boolean, text: string}`.
 - Optional `canExport, canOpenCLI: boolean`, `cliHelp: string` und `busy: string|null` für eine abbrechbare Exportvorbereitung.
 - `dirty, canUndo, canRedo: boolean`, optional `projectPath: string|null`.
 - `playback: {id, position, playing}|null`. Position relativ zum Kapitel in Sekunden.

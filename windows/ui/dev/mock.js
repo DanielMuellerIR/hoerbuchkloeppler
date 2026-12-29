@@ -10,6 +10,7 @@ const fresh = () => ({
   revision: 0, chapters: [], metadata: {}, canOpenCLI: true,
   tools: {
     ffmpeg: {available: true, text: "verfügbar"},
+    ffprobe: {available: true, text: "verfügbar"},
     mediaInfo: {available: true, text: "verfügbar"},
   },
 });
