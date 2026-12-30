@@ -100,6 +100,16 @@ pub fn tool_version(name: &str) -> Result<String, String> {
     probe_version(&adjacent_tools_dir()?, name, Duration::from_secs(5))
 }
 
+/// Projektdateien benötigen keine Importanalyse. Die Versionsausgabe
+/// unterscheidet FFprobe auch von einem versehentlich umbenannten FFmpeg.
+pub fn export_tools() -> Result<PathBuf, String> {
+    let dir = adjacent_tools_dir()?;
+    for name in ["ffmpeg", "ffprobe"] {
+        probe_version(&dir, name, Duration::from_secs(8))?;
+    }
+    Ok(dir)
+}
+
 pub fn health() -> Result<(), String> {
     let dir = adjacent_tools_dir()?;
     for name in IMPORT_TOOLS {

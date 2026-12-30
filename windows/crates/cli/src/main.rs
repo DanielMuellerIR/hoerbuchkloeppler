@@ -177,6 +177,12 @@ fn execute(
     } else {
         &book.metadata.title
     };
+    // Vor jedem schreibenden Schritt und der teuren Prüfung der Quelldateien.
+    let project_tools = if !options.inspect && matches!(options.input, Input::Project(_)) {
+        Some(hbk_import::export_tools()?)
+    } else {
+        None
+    };
     let base = resolve_output(options.output.as_deref(), &source, title, !options.inspect)?;
     let targets = book.outputs(&base);
     for target in &targets {
@@ -209,7 +215,10 @@ fn execute(
             .to_owned()
             .into());
     }
-    let tools = hbk_import::tools_for(&["ffmpeg", "ffprobe"])?;
+    let tools = match project_tools {
+        Some(dir) => dir,
+        None => hbk_import::tools_for(&["ffmpeg", "ffprobe"])?,
+    };
     output.started(&targets);
     let snapshots = targets
         .iter()

@@ -130,7 +130,42 @@ def verify_m4b(ffprobe, ffmpeg, output):
     require(b"moov" in boxes and b"mdat" in boxes and boxes.index(b"moov") < boxes.index(b"mdat"), boxes)
 
 
+def verify_project_tools(cli, ffmpeg, ffprobe, work):
+    """Prüft die echte CLI abseits des Starters und ohne vollständige Installation."""
+    active = cli.parent / "active.json"
+    if active.is_file():
+        version = json.loads(active.read_text(encoding="utf-8"))["active"]
+        require(Path(version).name == version and version not in ("", ".", ".."), version)
+        cli = cli.parent / "versions" / version / cli.name
+    isolated = work / "isoliert" / cli.name
+    tools = isolated.parent / "tools"
+    tools.mkdir(parents=True)
+    shutil.copy2(cli, isolated)
+    first, second = work / "eins.wav", work / "zwei.wav"
+    tone(first, 440)
+    tone(second, 660)
+    project = work / "isoliert.hkproject"
+    write_project(project, [(second, 0.20, 0.60, CHAPTERS[0][2]), (first, 0.10, 0.70, CHAPTERS[1][2])])
+    output = work / "Neuer Ordner" / "isoliert.m4b"
+    args = ("--project", project, "--output", output, "--format", "json")
+    inspect = json.loads(invoke(isolated, *args, "--inspect").stdout)
+    require(not inspect["sourceIssues"] and not output.parent.exists(), inspect)
+    shutil.copy2(ffmpeg, tools / ("ffmpeg" + cli.suffix))
+    probe = tools / ("ffprobe" + cli.suffix)
+    for wrong in (False, True):
+        if wrong:
+            shutil.copy2(ffmpeg, probe)
+        result = invoke(isolated, *args, expected=1)
+        require("ffprobe" in result.stderr.lower() and not output.parent.exists(), result.stderr)
+        events(result.stdout, "failed", [])
+    probe.unlink()
+    shutil.copy2(ffprobe, probe)
+    events(invoke(isolated, *args).stdout, "finished", [output])
+    require(output.stat().st_size > 0, output)
+
+
 def verify_cli(cli, ffmpeg, ffprobe, work):
+    verify_project_tools(cli, ffmpeg, ffprobe, work)
     health = invoke(cli, "--hbk-install-health")
     require(health.stdout.strip().startswith("HBK-HEALTH "), health.stdout)
     source = work / "Quellen Ö 🎧"
