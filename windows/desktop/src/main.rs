@@ -211,14 +211,15 @@ fn run() -> Result<()> {
         std::env::args_os().skip(1),
         &std::env::current_dir().map_err(|e| e.to_string())?,
     );
-    let context = tauri::generate_context!();
-    #[cfg(windows)]
-    let context = {
-        let mut context = context;
+    let mut context = tauri::generate_context!();
+    if cfg!(any(windows, target_os = "linux")) {
         context.config_mut().app.windows[0].decorations = false;
-        context
-    };
+    }
     tauri::Builder::default()
+        .append_invoke_initialization_script(format!(
+            "\nwindow.hbkCaptionPlatform = '{}';",
+            std::env::consts::OS
+        ))
         .plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
             let paths = paths(args.into_iter().skip(1).map(Into::into), Path::new(&cwd));
             let app = app.clone();

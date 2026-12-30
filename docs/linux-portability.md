@@ -12,6 +12,11 @@ Die Desktop-Oberfläche bindet die variable Schrift Geist ein. Die
 [SIL Open Font License 1.1](../windows/ui/fonts/Geist-OFL.txt) liegt bei
 den eingebetteten Frontend-Dateien.
 
+Die Werkzeugleiste enthält auch die Fenstersteuerung. Das Fenster lässt
+sich am App-Namen oder an der freien Fläche in der Leiste ziehen und per
+Doppelklick maximieren oder wiederherstellen. Größenänderung am Rand und
+Andocken beim Ziehen laufen über GTK und die jeweilige Fensterverwaltung.
+
 Für einen lokalen Build unter Linux x86_64 werden Rust, die
 Entwicklungspakete für GTK 3 und WebKitGTK 4.1 sowie die Tauri-Abhängigkeiten
 benötigt. Im Verzeichnis `windows/` ausführen:

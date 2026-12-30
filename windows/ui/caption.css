@@ -1,13 +1,13 @@
-.windowsCaption { --caption-width: 138px; }
-.windowsCaption #dialog {
+.integratedCaption { --caption-width: 138px; }
+.integratedCaption #dialog {
   inset-block: 44px 0;
   max-height: calc(100dvh - 60px);
   overflow: visible;
 }
-.windowsCaption #dialog::backdrop {
+.integratedCaption #dialog::backdrop {
   background: linear-gradient(transparent 44px, #0006 44px);
 }
-.windowsCaption .dialogOpen #toolbar > :not([data-window-drag-region], #captionControls) { opacity: .55; }
+.integratedCaption .dialogOpen #toolbar > :not([data-window-drag-region], #captionControls) { opacity: .55; }
 #modalCaption { position: fixed; inset: 0 0 auto; height: 44px; }
 #modalDragSpace { height: 100%; margin-inline-end: var(--caption-width); }
 #captionControls {
@@ -23,8 +23,10 @@
   border-radius: 0;
   padding: 0;
   background: transparent;
-  font: 10px "Segoe Fluent Icons", "Segoe MDL2 Assets";
 }
+.windowsCaption #captionControls button { font: 10px "Segoe Fluent Icons", "Segoe MDL2 Assets"; }
+.linuxCaption #captionControls button svg { width: 16px; height: 16px; vertical-align: middle; }
+.linuxCaption #captionControls button:focus-visible { outline-offset: -3px; }
 #captionControls button:hover { background: var(--line); }
 #captionControls button:last-child:hover { background: #c42b1c; color: white; }
 #captionControls button:active { opacity: .7; }

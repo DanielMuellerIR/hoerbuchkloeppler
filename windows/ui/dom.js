@@ -39,6 +39,10 @@ const paths = {
   check: "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M7 12l3.5 3.5 6-7",
   warning: "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M12 7v6m0 4h.1",
   trash: "M4 6h16M9 6V3h6v3m3 0-1 15H7L6 6m4 4v7m4-7v7",
+  minimize: "M5 12h14",
+  maximize: "M5 5h14v14H5z",
+  restore: "M4 9h11v11H4zM9 9V4h11v11h-5",
+  close: "m6 6 12 12M18 6 6 18",
 };
 
 export function icon(name) {

@@ -1,3 +1,5 @@
+import {icon} from "./dom.js";
+
 let bar;
 let controls;
 let modalCaption;
@@ -7,18 +9,25 @@ export function setModalCaption(open) {
   if (controls) (open ? modalCaption : bar).append(controls);
 }
 
-// Nur unter Windows ersetzt die Werkzeugleiste den Fensterrahmen.
-if (window.__TAURI__ && navigator.userAgent.includes("Windows")) {
+const platform = window.hbkCaptionPlatform;
+if (window.__TAURI__ && (platform === "windows" || platform === "linux")) {
+  const isWindows = platform === "windows";
   const caption = action => window.__TAURI__.core.invoke("caption", {action});
+  const setIcon = (button, name, glyph) => {
+    button.replaceChildren(isWindows ? glyph : icon(name));
+  };
   bar = document.getElementById("toolbar");
-  document.documentElement.classList.add("windowsCaption");
+  document.documentElement.classList.add("integratedCaption", `${platform}Caption`);
   controls = document.createElement("div");
   controls.id = "captionControls";
+  controls.setAttribute("role", "group");
+  controls.setAttribute("aria-label", "Fenstersteuerung");
   const addButton = (action, label, glyph) => {
     const button = document.createElement("button");
+    button.type = "button";
     button.setAttribute("aria-label", label);
     button.title = label;
-    button.textContent = glyph;
+    setIcon(button, action, glyph);
     button.addEventListener("click", async () => {
       await caption(action);
       if (action === "maximize") await syncMaximized();
@@ -37,7 +46,7 @@ if (window.__TAURI__ && navigator.userAgent.includes("Windows")) {
     if (id !== request) return;
     maximize.title = expanded ? "Wiederherstellen" : "Maximieren";
     maximize.setAttribute("aria-label", maximize.title);
-    maximize.textContent = expanded ? "\ue923" : "\ue922";
+    setIcon(maximize, expanded ? "restore" : "maximize", expanded ? "\ue923" : "\ue922");
   }
   window.addEventListener("resize", syncMaximized);
   syncMaximized();
@@ -47,15 +56,41 @@ if (window.__TAURI__ && navigator.userAgent.includes("Windows")) {
   modalDragSpace.id = "modalDragSpace";
   modalCaption.append(modalDragSpace);
   document.getElementById("dialog").append(modalCaption);
+  let dragStart;
+  if (!isWindows) {
+    const clearDrag = () => { dragStart = undefined; };
+    window.addEventListener("mouseup", clearDrag);
+    window.addEventListener("blur", clearDrag);
+    window.addEventListener("mousemove", event => {
+      if (!dragStart) return;
+      if (!(event.buttons & 1)) {
+        clearDrag();
+        return;
+      }
+      const {x, y} = dragStart;
+      if (Math.max(Math.abs(event.clientX - x), Math.abs(event.clientY - y)) >= 4) {
+        clearDrag();
+        caption("drag");
+      }
+    });
+  }
   for (const region of [...bar.querySelectorAll("[data-window-drag-region]"), modalDragSpace]) {
     region.addEventListener("mousedown", event => {
       if (event.button !== 0) return;
       event.preventDefault();
-      caption(event.detail === 2 ? "maximize" : "drag");
+      if (event.detail === 2 || isWindows) {
+        caption(event.detail === 2 ? "maximize" : "drag");
+      } else {
+        // Der Linux-Fenstermanager übernimmt die Maus beim Ziehen. Ein
+        // reiner Klick muss für den Doppelklick in der WebView bleiben.
+        dragStart = {x: event.clientX, y: event.clientY};
+      }
     });
-    region.addEventListener("contextmenu", event => {
-      event.preventDefault();
-      caption("menu");
-    });
+    if (isWindows) {
+      region.addEventListener("contextmenu", event => {
+        event.preventDefault();
+        caption("menu");
+      });
+    }
   }
 }
