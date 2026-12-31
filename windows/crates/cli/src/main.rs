@@ -179,10 +179,11 @@ fn execute(
     };
     // Vor jedem schreibenden Schritt und der teuren Prüfung der Quelldateien.
     let project_tools = if !options.inspect && matches!(options.input, Input::Project(_)) {
-        Some(hbk_import::export_tools()?)
+        Some(hbk_import::export_tools(&CANCELLED)?)
     } else {
         None
     };
+    check_cancel()?;
     let base = resolve_output(options.output.as_deref(), &source, title, !options.inspect)?;
     let targets = book.outputs(&base);
     for target in &targets {

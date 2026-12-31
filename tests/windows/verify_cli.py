@@ -151,6 +151,11 @@ def verify_project_tools(cli, ffmpeg, ffprobe, work):
     inspect = json.loads(invoke(isolated, *args, "--inspect").stdout)
     require(not inspect["sourceIssues"] and not output.parent.exists(), inspect)
     shutil.copy2(ffmpeg, tools / ("ffmpeg" + cli.suffix))
+    # Der Windows-Shared-Build braucht auch im isolierten Negativtest seine Laufzeitbibliotheken.
+    if cli.suffix.lower() == ".exe":
+        for prefix in ("avcodec", "avdevice", "avfilter", "avformat", "avutil", "swresample", "swscale"):
+            for library in ffmpeg.parent.glob(f"{prefix}-*.dll"):
+                shutil.copy2(library, tools / library.name)
     probe = tools / ("ffprobe" + cli.suffix)
     for wrong in (False, True):
         if wrong:

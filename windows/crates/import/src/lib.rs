@@ -73,7 +73,13 @@ fn version_matches(name: &str, detail: &str) -> bool {
     }
 }
 
-fn probe_version(dir: &Path, name: &str, timeout: Duration) -> Result<String, String> {
+fn probe_version(
+    dir: &Path,
+    name: &str,
+    timeout: Duration,
+    cancel: &AtomicBool,
+) -> Result<String, String> {
+    check(cancel)?;
     let flag = if name == "mediainfo" {
         "--Version"
     } else {
@@ -81,7 +87,7 @@ fn probe_version(dir: &Path, name: &str, timeout: Duration) -> Result<String, St
     };
     let out = hbk_platform::run(
         Command::new(require_program(dir, name)?).arg(flag),
-        &AtomicBool::new(false),
+        cancel,
         timeout,
         256 * 1024,
     )
@@ -97,15 +103,20 @@ fn probe_version(dir: &Path, name: &str, timeout: Duration) -> Result<String, St
 }
 
 pub fn tool_version(name: &str) -> Result<String, String> {
-    probe_version(&adjacent_tools_dir()?, name, Duration::from_secs(5))
+    probe_version(
+        &adjacent_tools_dir()?,
+        name,
+        Duration::from_secs(5),
+        &AtomicBool::new(false),
+    )
 }
 
 /// Projektdateien benötigen keine Importanalyse. Die Versionsausgabe
 /// unterscheidet FFprobe auch von einem versehentlich umbenannten FFmpeg.
-pub fn export_tools() -> Result<PathBuf, String> {
+pub fn export_tools(cancel: &AtomicBool) -> Result<PathBuf, String> {
     let dir = adjacent_tools_dir()?;
     for name in ["ffmpeg", "ffprobe"] {
-        probe_version(&dir, name, Duration::from_secs(8))?;
+        probe_version(&dir, name, Duration::from_secs(8), cancel)?;
     }
     Ok(dir)
 }
@@ -113,7 +124,7 @@ pub fn export_tools() -> Result<PathBuf, String> {
 pub fn health() -> Result<(), String> {
     let dir = adjacent_tools_dir()?;
     for name in IMPORT_TOOLS {
-        probe_version(&dir, name, Duration::from_secs(8))?;
+        probe_version(&dir, name, Duration::from_secs(8), &AtomicBool::new(false))?;
     }
     Ok(())
 }
@@ -365,11 +376,27 @@ mod tool_tests {
     }
 
     #[test]
+    fn cancelled_probe_stops_before_tool_lookup() {
+        let dir = tempfile::tempdir().unwrap();
+        let cancel = AtomicBool::new(true);
+        assert_eq!(
+            probe_version(dir.path(), "ffprobe", Duration::from_secs(1), &cancel).unwrap_err(),
+            check(&cancel).unwrap_err()
+        );
+    }
+
+    #[test]
     fn ffprobe_must_really_start() {
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(program(dir.path(), "ffprobe"), b"invalid").unwrap();
         assert!(require_program(dir.path(), "ffprobe").is_ok());
-        let error = probe_version(dir.path(), "ffprobe", Duration::from_secs(1)).unwrap_err();
+        let error = probe_version(
+            dir.path(),
+            "ffprobe",
+            Duration::from_secs(1),
+            &AtomicBool::new(false),
+        )
+        .unwrap_err();
         assert!(error.contains("ffprobe"));
     }
 }
