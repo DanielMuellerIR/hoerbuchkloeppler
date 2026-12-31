@@ -163,14 +163,37 @@ def verify_project_tools(cli, ffmpeg, ffprobe, work):
         result = invoke(isolated, *args, expected=1)
         require("ffprobe" in result.stderr.lower() and not output.parent.exists(), result.stderr)
         events(result.stdout, "failed", [])
-    probe.unlink()
+    # Unter Windows auf ARM hält der x64-Emulationscache die beendete
+    # Testkopie noch kurz gegen Löschen gesperrt. Umbenennen gibt den
+    # Werkzeugnamen frei. Der Testordner räumt die Kopie am Ende mit auf.
+    probe.rename(isolated.parent / ("falsches-ffprobe" + cli.suffix))
     shutil.copy2(ffprobe, probe)
     events(invoke(isolated, *args).stdout, "finished", [output])
     require(output.stat().st_size > 0, output)
 
 
+def remove_test_tools(directory):
+    # Der Windows-Emulationscache kann auch die DLLs noch nach dem letzten
+    # Prozessende halten. Nur diese Testkopien und nur bei Sperren erneut löschen.
+    deadline = time.monotonic() + 300
+    tools = directory / "tools"
+    for path in (*directory.glob("*.exe"), *tools.glob("*.exe"), *tools.glob("*.dll")):
+        while True:
+            try:
+                path.unlink(missing_ok=True)
+                break
+            except PermissionError as error:
+                if getattr(error, "winerror", None) not in (5, 32) or time.monotonic() >= deadline:
+                    raise
+                time.sleep(0.5)
+
+
 def verify_cli(cli, ffmpeg, ffprobe, work):
-    verify_project_tools(cli, ffmpeg, ffprobe, work)
+    try:
+        verify_project_tools(cli, ffmpeg, ffprobe, work)
+    finally:
+        if os.name == "nt":
+            remove_test_tools(work / "isoliert")
     health = invoke(cli, "--hbk-install-health")
     require(health.stdout.strip().startswith("HBK-HEALTH "), health.stdout)
     source = work / "Quellen Ö 🎧"
