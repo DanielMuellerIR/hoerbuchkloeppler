@@ -85,3 +85,10 @@ abgebrochenen Download, laufende Prozesse und Rückfall. Der NSIS-Schalter
 Starter. Diese Variante überspringt absichtlich Registrierung, Startmenü,
 PATH und Deinstallation. Diese Schritte mit dem regulären Setup in einem
 frischen Testkonto prüfen.
+
+## Bereinigung auf Windows ARM
+
+Nach dem Ende eines emulierten FFmpeg-Prozesses können seine Programmdateien
+noch kurz gesperrt sein. `verify_cli.py` wartet beim Aufräumen begrenzt auf
+die Freigabe und wiederholt den Löschversuch. Eine bleibende Sperre muss der
+Test als Fehler melden. Das Warten ersetzt keine Prüfung des Prozessendes.

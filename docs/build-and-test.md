@@ -376,3 +376,11 @@ ungültigen Bildern oder einem gültigen PNG mit 33 MiB Zusatzdaten. Die
 echte ffmpeg-Extraktion findet auch nach einem ungültigen oder zu großen
 ersten APIC-Bild das nachfolgende gültige Cover. Für die Suite werden
 Python 3 und das gebündelte FFmpeg benötigt.
+
+## Integrierte Fensterleiste unter X11
+
+Auf der freien Fläche der Titelleiste zweimal klicken und prüfen, ob das
+Fenster maximiert und anschließend wiederhergestellt werden kann. Danach
+die gleiche Fläche zum Verschieben verwenden. Beginnt das Verschieben schon
+beim ersten Tastendruck der Maus, kann X11 den zweiten Klick verschlucken.
+Deshalb erst nach einer kleinen Bewegung mit gedrückter Taste ziehen.
