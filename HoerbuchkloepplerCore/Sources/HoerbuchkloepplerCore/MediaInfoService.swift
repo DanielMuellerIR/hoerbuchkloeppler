@@ -15,6 +15,21 @@ struct MetadataResolution: Equatable, Sendable {
 }
 
 enum MediaInfoService {
+    /// Stellt für `mediainfo` eine UTF-8-Zeichenkodierung sicher, auch wenn die
+    /// GUI-App ohne Shell-Locale gestartet wird oder von außen `LC_ALL=C` bzw.
+    /// ungültige `LANG`/`LC_*`-Werte erbt. `mediainfo` ruft `setlocale(LC_ALL, "")`
+    /// auf und fällt schon bei einer einzelnen ungültigen Kategorie komplett auf
+    /// die C-Locale (Latin-1) zurück. `LC_ALL=en_US.UTF-8` existiert auf macOS
+    /// zuverlässig (inkl. Deployment Target 13.0) und überstimmt nach POSIX alle
+    /// übrigen Locale-Variablen gezielt nur für diesen Kindprozess.
+    static func utf8Environment(
+        base: [String: String] = ProcessInfo.processInfo.environment
+    ) -> [String: String] {
+        var environment = base
+        environment["LC_ALL"] = "en_US.UTF-8"
+        return environment
+    }
+
     static func readText(
         for fileURL: URL,
         executableURL: URL?,
@@ -26,6 +41,7 @@ enum MediaInfoService {
         switch ProcessRunner.capture(
             executableURL: executableURL,
             arguments: [fileURL.path],
+            environment: utf8Environment(),
             context: context,
             timeout: 10
         ) {
@@ -52,13 +68,15 @@ enum MediaInfoService {
 
     static func readTitleAndAuthor(
         for file: URL,
+        executableURL: URL? = nil,
         context: ToolProcessContext?
     ) -> (titles: [TagCandidate], authors: [TagCandidate])? {
         guard context?.isCancelled != true,
-              let executable = ToolLocator.binaryURL(name: "mediainfo") else { return nil }
+              let executable = executableURL ?? ToolLocator.binaryURL(name: "mediainfo") else { return nil }
         let result = ProcessRunner.capture(
             executableURL: executable,
             arguments: ["--Output=JSON", file.path],
+            environment: utf8Environment(),
             context: context,
             timeout: 10
         )
@@ -69,9 +87,9 @@ enum MediaInfoService {
     }
 
     static func decodeGeneralTrack(from data: Data) -> [String: Any]? {
-        // Pro Zeichensatz erst den JSON-Parse prüfen. MacRoman/Latin-1 können
-        // fast jede Bytefolge als Text darstellen und dürfen einen später
-        // tatsächlich passenden UTF-16-Versuch nicht vorzeitig verdrängen.
+        // Pro Zeichensatz erst den JSON-Parse prüfen. Latin-1 kann fast jede
+        // Bytefolge als Text darstellen und darf einen später tatsächlich
+        // passenden UTF-16-Versuch nicht vorzeitig verdrängen.
         for encoding in encodings(for: data, probeUnmarkedUTF16: true) {
             guard let text = String(data: data, encoding: encoding),
                   let start = text.firstIndex(of: "{"),
@@ -151,10 +169,11 @@ enum MediaInfoService {
 
     private static func encodings(for data: Data, probeUnmarkedUTF16: Bool) -> [String.Encoding] {
         if data.starts(with: [0xFF, 0xFE]) || data.starts(with: [0xFE, 0xFF]) {
-            return [.utf16, .utf8, .macOSRoman, .isoLatin1]
+            return [.utf16, .utf8, .isoLatin1]
         }
         // Nur JSON kann anhand seiner Struktur bestätigen, dass eine unmarkierte
-        // Bytefolge tatsächlich UTF-16 ist.
-        return probeUnmarkedUTF16 ? [.utf8, .utf16, .macOSRoman, .isoLatin1] : [.utf8, .macOSRoman, .isoLatin1]
+        // Bytefolge tatsächlich UTF-16 ist. Als 8-Bit-Rückfall dient ISO-8859-1
+        // statt MacRoman, weil `mediainfo` ohne UTF-8-Locale Latin-1 ausgibt.
+        return probeUnmarkedUTF16 ? [.utf8, .utf16, .isoLatin1] : [.utf8, .isoLatin1]
     }
 }

@@ -11,12 +11,16 @@ enum ProcessRunner {
     static func capture(
         executableURL: URL,
         arguments: [String],
+        environment: [String: String]? = nil,
         context: ToolProcessContext? = nil,
         timeout: TimeInterval
     ) -> CapturedProcessResult {
         let process = Process()
         process.executableURL = executableURL
         process.arguments = arguments
+        if let environment {
+            process.environment = environment
+        }
         let pipe = Pipe()
         process.standardOutput = pipe
         process.standardError = pipe

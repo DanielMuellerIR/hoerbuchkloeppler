@@ -34,6 +34,14 @@ enum ToolLocator {
         return nil
     }
 
+    static func bundledBinaryURL(name: String) -> URL? {
+        guard let bundledURL = Bundle.module.url(forResource: name, withExtension: nil, subdirectory: "bin"),
+              isUsableExecutable(bundledURL) else {
+            return nil
+        }
+        return bundledURL.resolvingSymlinksInPath()
+    }
+
     static func binaryURL(name: String) -> URL? {
         let bundledURL = Bundle.module.url(forResource: name, withExtension: nil, subdirectory: "bin")
         let fallbackPaths = ["/opt/homebrew/bin/\(name)", "/usr/local/bin/\(name)", "/opt/local/bin/\(name)", "/usr/bin/\(name)", "/bin/\(name)"]

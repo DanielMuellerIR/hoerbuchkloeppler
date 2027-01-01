@@ -102,29 +102,33 @@ struct ConversionOverlayView: View {
 
     private var segmentProgress: some View {
         let segments = session.segmentProgress.sorted { $0.key < $1.key }
+        let isAnimating = segments.contains(where: { PacmanBar(progress: $0.value.progress).isAnimating })
         return VStack(alignment: .leading, spacing: 12) {
             Text(L10n.text("Segment Progress"))
                 .font(.system(size: 11, weight: .bold, design: .monospaced))
                 .foregroundStyle(Color(nsColor: .systemYellow))
                 .padding(.top, 10)
-            if segments.contains(where: { PacmanBar(progress: $0.value.progress).isAnimating }) {
-                TimelineView(.periodic(from: .now, by: 0.25)) { context in
-                    let mouthOpen = Int(context.date.timeIntervalSinceReferenceDate * 4).isMultiple(of: 2)
-                    segmentRows(segments, mouthOpen: mouthOpen)
-                }
-            } else {
-                segmentRows(segments, mouthOpen: true)
+            // Stabile TimelineView-Identität plus eigener VStack(spacing: 0):
+            // Andernfalls löst der Wechsel zwischen laufenden und ruhenden
+            // Segmenten das 12-pt-Spacing des äußeren VStack zwischen allen
+            // Zeilen aus und lässt das Protokoll hin- und herspringen.
+            TimelineView(.animation(minimumInterval: 0.25, paused: !isAnimating)) { context in
+                let mouthOpen = !isAnimating
+                    || Int(context.date.timeIntervalSinceReferenceDate * 4).isMultiple(of: 2)
+                segmentRows(segments, mouthOpen: mouthOpen)
             }
         }
         .padding(.horizontal, 16)
     }
 
     private func segmentRows(_ segments: [(key: Int, value: SegmentStatus)], mouthOpen: Bool) -> some View {
-        ForEach(segments, id: \.key) { index, status in
-            let bar = PacmanBar(progress: status.progress)
-            PacmanRow(index: index + 1, filename: status.filename, bar: bar,
-                      mouthOpen: !bar.isAnimating || mouthOpen)
-                .equatable()
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(segments, id: \.key) { index, status in
+                let bar = PacmanBar(progress: status.progress)
+                PacmanRow(index: index + 1, filename: status.filename, bar: bar,
+                          mouthOpen: !bar.isAnimating || mouthOpen)
+                    .equatable()
+            }
         }
     }
 }

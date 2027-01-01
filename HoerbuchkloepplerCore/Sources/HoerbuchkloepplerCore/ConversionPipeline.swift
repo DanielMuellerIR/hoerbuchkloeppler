@@ -219,34 +219,64 @@ struct ConversionPipeline: Sendable {
         }
     }
 
-    private func logStagedMediaInfo(_ url: URL) {
-        guard let executable = ToolLocator.binaryURL(name: "mediainfo"),
-              !context.isCancelled else { return }
+    enum StagedMediaInfoOutcome: Equatable {
+        case output(String)
+        case empty
+        case cancelled
+        case timedOut
+        case exitStatus(Int32)
+        case failed(String)
+    }
+
+    static func readStagedMediaInfo(
+        for url: URL,
+        executableURL: URL,
+        context: ToolProcessContext
+    ) -> StagedMediaInfoOutcome {
         let result = ProcessRunner.capture(
-            executableURL: executable,
+            executableURL: executableURL,
             arguments: [url.path],
+            environment: MediaInfoService.utf8Environment(),
             context: context,
             timeout: 10
         )
         switch result {
         case .completed(let status, let data) where status == 0:
-            guard let output = String(data: data, encoding: .utf8)?
+            guard let output = MediaInfoService.decodeText(from: data)?
                 .trimmingCharacters(in: .whitespacesAndNewlines),
-                  !output.isEmpty, !context.isCancelled else { return }
+                  !output.isEmpty else { return .empty }
+            return .output(output)
+        case .cancelled:
+            return .cancelled
+        case .timedOut:
+            return .timedOut
+        case .completed(let status, _):
+            return .exitStatus(status)
+        case .failed(let reason):
+            return .failed(reason)
+        }
+    }
+
+    private func logStagedMediaInfo(_ url: URL) {
+        guard let executable = ToolLocator.binaryURL(name: "mediainfo"),
+              !context.isCancelled else { return }
+        switch Self.readStagedMediaInfo(for: url, executableURL: executable, context: context) {
+        case .output(let output):
+            guard !context.isCancelled else { return }
             session.enqueueLog(L10n.text("--- MediaInfo properties ---\n") + output, type: .dim, runID: context.id)
             session.enqueueLog(
                 L10n.text("MediaInfo incorrectly reports the bitrate mode of aac_at/CVBR as “Constant”. The audio uses Apple constrained variable bitrate throughout."),
                 type: .dim,
                 runID: context.id
             )
-        case .cancelled:
+        case .empty, .cancelled:
             break
         case .timedOut:
             session.enqueueVerboseLog(
                 L10n.text("MediaInfo analysis timed out after 10 seconds. Saving the completed output anyway."),
                 runID: context.id
             )
-        case .completed(let status, _):
+        case .exitStatus(let status):
             session.enqueueVerboseLog(
                 L10n.text("MediaInfo analysis ended with exit code \(String(status)). Saving the completed output anyway."),
                 runID: context.id
