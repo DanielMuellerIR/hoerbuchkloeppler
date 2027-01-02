@@ -7,6 +7,10 @@ edition = "2021"
 name = "kloeppler"
 path = "src/main.rs"
 
+[[test]]
+name = "project_probe_cancel"
+harness = false
+
 [dependencies]
 hbk-book = { path = "../book" }
 hbk-import = { path = "../import" }

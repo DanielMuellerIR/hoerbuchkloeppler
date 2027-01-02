@@ -130,6 +130,33 @@ def verify_m4b(ffprobe, ffmpeg, output):
     require(b"moov" in boxes and b"mdat" in boxes and boxes.index(b"moov") < boxes.index(b"mdat"), boxes)
 
 
+FFMPEG_DLL_PREFIXES = ("avcodec", "avdevice", "avfilter", "avformat", "avutil", "swresample", "swscale")
+
+
+def copy_tool_libraries(source_dir, tools_dir, copied):
+    """Kopiert FFmpeg-/FFprobe-Begleitbibliotheken und meldet Abweichungen."""
+    for library in sorted(source_dir.iterdir(), key=lambda path: path.name.casefold()):
+        lower = library.name.casefold()
+        if not library.is_file() or not lower.endswith(".dll"):
+            continue
+        if not any(lower.startswith(f"{prefix}-") for prefix in FFMPEG_DLL_PREFIXES):
+            continue
+        existing = copied.get(lower)
+        if existing is not None:
+            previous_source, previous_target = existing
+            if previous_source.resolve() == library.resolve():
+                continue
+            if previous_target.read_bytes() == library.read_bytes():
+                continue
+            raise AssertionError(
+                f"Inkompatible Begleitbibliothek {library.name}: "
+                f"{previous_source} und {library} weichen voneinander ab"
+            )
+        target = tools_dir / library.name
+        shutil.copy2(library, target)
+        copied[lower] = (library, target)
+
+
 def verify_project_tools(cli, ffmpeg, ffprobe, work):
     """Prüft die echte CLI abseits des Starters und ohne vollständige Installation."""
     active = cli.parent / "active.json"
@@ -151,11 +178,10 @@ def verify_project_tools(cli, ffmpeg, ffprobe, work):
     inspect = json.loads(invoke(isolated, *args, "--inspect").stdout)
     require(not inspect["sourceIssues"] and not output.parent.exists(), inspect)
     shutil.copy2(ffmpeg, tools / ("ffmpeg" + cli.suffix))
+    copied_libraries = {}
     # Der Windows-Shared-Build braucht auch im isolierten Negativtest seine Laufzeitbibliotheken.
     if cli.suffix.lower() == ".exe":
-        for prefix in ("avcodec", "avdevice", "avfilter", "avformat", "avutil", "swresample", "swscale"):
-            for library in ffmpeg.parent.glob(f"{prefix}-*.dll"):
-                shutil.copy2(library, tools / library.name)
+        copy_tool_libraries(ffmpeg.parent, tools, copied_libraries)
     probe = tools / ("ffprobe" + cli.suffix)
     for wrong in (False, True):
         if wrong:
@@ -167,6 +193,8 @@ def verify_project_tools(cli, ffmpeg, ffprobe, work):
     # Testkopie noch kurz gegen Löschen gesperrt. Umbenennen gibt den
     # Werkzeugnamen frei. Der Testordner räumt die Kopie am Ende mit auf.
     probe.rename(isolated.parent / ("falsches-ffprobe" + cli.suffix))
+    if cli.suffix.lower() == ".exe":
+        copy_tool_libraries(ffprobe.parent, tools, copied_libraries)
     shutil.copy2(ffprobe, probe)
     events(invoke(isolated, *args).stdout, "finished", [output])
     require(output.stat().st_size > 0, output)

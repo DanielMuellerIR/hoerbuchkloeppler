@@ -233,24 +233,21 @@ struct ConversionPipeline: Sendable {
         executableURL: URL,
         context: ToolProcessContext
     ) -> StagedMediaInfoOutcome {
-        let result = ProcessRunner.capture(
+        switch MediaInfoService.queryText(
+            for: url,
             executableURL: executableURL,
-            arguments: [url.path],
-            environment: MediaInfoService.utf8Environment(),
-            context: context,
-            timeout: 10
-        )
-        switch result {
-        case .completed(let status, let data) where status == 0:
-            guard let output = MediaInfoService.decodeText(from: data)?
-                .trimmingCharacters(in: .whitespacesAndNewlines),
-                  !output.isEmpty else { return .empty }
-            return .output(output)
+            context: context
+        ) {
+        case .output(let text):
+            let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            return trimmed.isEmpty ? .empty : .output(trimmed)
+        case .empty, .decodingFailed:
+            return .empty
         case .cancelled:
             return .cancelled
         case .timedOut:
             return .timedOut
-        case .completed(let status, _):
+        case .exitStatus(let status):
             return .exitStatus(status)
         case .failed(let reason):
             return .failed(reason)

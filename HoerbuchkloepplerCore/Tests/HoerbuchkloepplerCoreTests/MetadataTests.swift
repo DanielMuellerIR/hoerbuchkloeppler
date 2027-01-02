@@ -196,10 +196,69 @@ struct MetadataTests {
         #expect(stagedText.contains("Torsten Sträter"))
     }
 
+    @Test("Gemeinsame MediaInfo-Textabfrage trennt Rohausgabe, Trimming und Fehlerfälle")
+    func sharedMediaInfoTextQueryPreservesCallerSemantics() throws {
+        let directory = try makeTestDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let dummyFile = directory.appendingPathComponent("probe.m4b")
+        try Data().write(to: dummyFile)
+        let context = ConversionContext()
+
+        let whitespaceTool = directory.appendingPathComponent("whitespace-mediainfo")
+        try writeExecutable(whitespaceTool, "#!/bin/sh\nprintf '   \\n'\n")
+        #expect(
+            MediaInfoService.queryText(for: dummyFile, executableURL: whitespaceTool, context: context)
+                == .output("   \n")
+        )
+        #expect(
+            MediaInfoService.readText(for: dummyFile, executableURL: whitespaceTool, context: context)
+                == "   \n"
+        )
+        #expect(
+            ConversionPipeline.readStagedMediaInfo(for: dummyFile, executableURL: whitespaceTool, context: context)
+                == .empty
+        )
+
+        let emptyTool = directory.appendingPathComponent("empty-mediainfo")
+        try writeExecutable(emptyTool, "#!/bin/sh\nexit 0\n")
+        #expect(
+            MediaInfoService.queryText(for: dummyFile, executableURL: emptyTool, context: context)
+                == .empty
+        )
+        #expect(
+            MediaInfoService.readText(for: dummyFile, executableURL: emptyTool, context: context)
+                == L10n.text("MediaInfo returned no information.")
+        )
+        #expect(
+            ConversionPipeline.readStagedMediaInfo(for: dummyFile, executableURL: emptyTool, context: context)
+                == .empty
+        )
+
+        let failingTool = directory.appendingPathComponent("failing-mediainfo")
+        try writeExecutable(failingTool, "#!/bin/sh\nexit 9\n")
+        #expect(
+            MediaInfoService.queryText(for: dummyFile, executableURL: failingTool, context: context)
+                == .exitStatus(9)
+        )
+        #expect(
+            MediaInfoService.readText(for: dummyFile, executableURL: failingTool, context: context)
+                == L10n.text("MediaInfo ended with exit code \(String(9)).")
+        )
+        #expect(
+            ConversionPipeline.readStagedMediaInfo(for: dummyFile, executableURL: failingTool, context: context)
+                == .exitStatus(9)
+        )
+    }
+
     @Test("Gebündeltes MediaInfo bewahrt Umlaute und Nicht-Latin-1-Zeichen selbst bei kaputter Locale")
     func bundledMediaInfoPreservesUnicodeFromEmptyOrBrokenLocale() throws {
         let mediainfo = try #require(
-            ToolLocator.bundledBinaryURL(name: "mediainfo"),
+            ToolLocator.resolveBinaryURL(
+                name: "mediainfo",
+                bundledURL: ToolLocator.bundledCandidateURL(name: "mediainfo"),
+                pathEnvironment: nil,
+                fallbackPaths: []
+            ),
             "Gebündeltes mediainfo fehlt; zuerst ./build.sh --deps-only ausführen"
         )
         let directory = try makeTestDirectory()

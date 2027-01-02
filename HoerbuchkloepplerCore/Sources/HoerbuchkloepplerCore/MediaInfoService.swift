@@ -30,14 +30,21 @@ enum MediaInfoService {
         return environment
     }
 
-    static func readText(
+    enum TextOutcome: Equatable {
+        case output(String)
+        case empty
+        case decodingFailed
+        case cancelled
+        case timedOut
+        case exitStatus(Int32)
+        case failed(String)
+    }
+
+    static func queryText(
         for fileURL: URL,
-        executableURL: URL?,
+        executableURL: URL,
         context: ToolProcessContext
-    ) -> String {
-        guard let executableURL else {
-            return L10n.text("MediaInfo was not found on this system.")
-        }
+    ) -> TextOutcome {
         switch ProcessRunner.capture(
             executableURL: executableURL,
             arguments: [fileURL.path],
@@ -46,15 +53,40 @@ enum MediaInfoService {
             timeout: 10
         ) {
         case .completed(let status, let data) where status == 0:
-            guard !data.isEmpty else {
-                return L10n.text("MediaInfo returned no information.")
-            }
-            return decodeText(from: data) ?? L10n.text("Decoding failed.")
+            guard !data.isEmpty else { return .empty }
+            guard let text = decodeText(from: data) else { return .decodingFailed }
+            return .output(text)
+        case .timedOut:
+            return .timedOut
+        case .cancelled:
+            return .cancelled
+        case .completed(let status, _):
+            return .exitStatus(status)
+        case .failed(let reason):
+            return .failed(reason)
+        }
+    }
+
+    static func readText(
+        for fileURL: URL,
+        executableURL: URL?,
+        context: ToolProcessContext
+    ) -> String {
+        guard let executableURL else {
+            return L10n.text("MediaInfo was not found on this system.")
+        }
+        switch queryText(for: fileURL, executableURL: executableURL, context: context) {
+        case .output(let text):
+            return text
+        case .empty:
+            return L10n.text("MediaInfo returned no information.")
+        case .decodingFailed:
+            return L10n.text("Decoding failed.")
         case .timedOut:
             return L10n.text("MediaInfo timed out after 10 seconds.")
         case .cancelled:
             return L10n.text("The MediaInfo query was canceled.")
-        case .completed(let status, _):
+        case .exitStatus(let status):
             return L10n.text("MediaInfo ended with exit code \(String(status)).")
         case .failed(let reason):
             return L10n.text("Error: \(reason)")
